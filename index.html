@@ -9,7 +9,12 @@
          background: #3a2618; color: #f3e6d4; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; text-align: center; }
   main { padding: 0 16px; }
   h1 { font-size: 28px; margin: 0 0 8px; }
-  p { margin: 0; opacity: .8; }
+  .games { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; margin: 24px 0 0; padding: 0; list-style: none; }
+  .game { display: flex; align-items: center; gap: 14px; padding: 12px 20px 12px 12px; border-radius: 20px;
+          background: rgba(255,255,255,.08); color: inherit; text-decoration: none; text-align: left; }
+  .game:hover, .game:focus-visible { background: rgba(255,255,255,.16); }
+  .game img { width: 64px; height: 64px; border-radius: 14px; flex: none; }
+  .game span { font-size: 18px; font-weight: 700; }
   .cafe { display: inline-block; margin-top: 28px; padding: 14px 28px; border-radius: 999px;
           background: #f0b44c; color: #3a2618; font-size: 18px; font-weight: 700; text-decoration: none; }
   .cafe:hover, .cafe:focus-visible { background: #f7c96d; }
@@ -18,8 +23,12 @@
 <body>
   <main>
     <h1>InnoVerse Games</h1>
-    <p>냥냥디펜스</p>
-    <p>냥냥방어대:지구방어군</p>
+    <ul class="games">
+      <li><a class="game" href="https://play.google.com/store/apps/details?id=com.innoverse.nyangdefense" target="_blank" rel="noopener">
+        <img src="img/nyangdefense.png" alt="" width="64" height="64"><span>냥냥디펜스</span></a></li>
+      <li><a class="game" href="https://play.google.com/store/apps/details?id=com.innoversegames.nyangSquad" target="_blank" rel="noopener">
+        <img src="img/nyangsquad.png" alt="" width="64" height="64"><span>냥냥방어대:지구방어군</span></a></li>
+    </ul>
     <a class="cafe" href="https://cafe.naver.com/innoverse" target="_blank" rel="noopener">공식 카페 바로가기</a>
   </main>
 </body>
