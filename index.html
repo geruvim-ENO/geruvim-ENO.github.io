@@ -4,42 +4,179 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>InnoVerse Games</title>
+<meta name="description" content="이노버스게임즈의 게임과, 개발자들이 홍보 신청한 게임을 한곳에서 만나 보세요.">
+<meta property="og:title" content="InnoVerse Games">
+<meta property="og:description" content="이노버스게임즈의 게임과 함께하는 게임을 한곳에서.">
+<meta property="og:image" content="https://geruvim-eno.github.io/img/bg-wide.jpg">
+<meta property="og:type" content="website">
 <style>
-  :root { color-scheme: dark; }
-  html { background: #0c1633; }
-  body { margin: 0; background: #0c1633; color: #f3e6d4;
-         font-family: system-ui, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif; }
+  :root { color-scheme: dark; --bg: #0c1633; --text: #f3e6d4; --muted: #b9b3c9; --accent: #f0b44c; --accent-hi: #f7c96d;
+          --ink: #3a2618; --card: rgba(255, 255, 255, .09); --card-hi: rgba(255, 255, 255, .16); --line: rgba(255, 255, 255, .14); }
+  html { background: var(--bg); }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font-family: system-ui, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif; line-height: 1.5; }
+  a { color: inherit; }
   /* 위쪽: 그림(bg-wide)이 화면 크기에 맞춰 조절됨 (로고 · 문구는 그림 안에 있음). 아래쪽은 배경색으로 자연스럽게 이어짐 */
   .hero { height: clamp(260px, min(66.67vw, 72vh), 900px);
           background: url("img/bg-wide.jpg") center 30% / cover no-repeat;
           -webkit-mask-image: linear-gradient(#000 88%, transparent); mask-image: linear-gradient(#000 88%, transparent); }
   .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-  /* 게임 목록: 그림 바로 아래에서 시작해 게임이 늘어나면 아래로 이어짐 */
-  main { box-sizing: border-box; display: flex; flex-direction: column; align-items: center; margin-top: 0; padding: 8px 16px 40px; }
+  main { box-sizing: border-box; width: 100%; max-width: 1140px; margin: 0 auto; padding: 8px 16px 40px; }
+
+  /* 찾기 · 장르 */
+  .tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 8px; }
+  .search { flex: 1 1 220px; min-width: 0; box-sizing: border-box; padding: 11px 16px; border-radius: 999px; border: 1px solid var(--line);
+            background: var(--card); color: var(--text); font: inherit; font-size: 16px; }
+  .search::placeholder { color: var(--muted); }
+  .search:focus { outline: 2px solid var(--accent); border-color: transparent; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { border: 1px solid var(--line); background: transparent; color: var(--muted); padding: 7px 14px; border-radius: 999px;
+          font: inherit; font-size: 14px; cursor: pointer; }
+  .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--ink); font-weight: 700; }
+
+  /* 구역 */
+  .group h2, .promo h2 { font-size: 19px; margin: 28px 0 12px; }
+  .group h2 small { font-size: 14px; font-weight: 500; color: var(--muted); margin-left: 6px; }
+  .empty, .none { color: var(--muted); padding: 18px; border: 1px dashed var(--line); border-radius: 16px; text-align: center; margin: 0; }
+  [hidden] { display: none !important; }
+
   /* 가로세로 격자: 화면이 넓으면 한 줄에 여러 개, 좁으면 한 줄에 하나(세로). 항목이 늘면 자동으로 다음 줄로 */
-  .games { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 340px)); justify-content: center;
-           gap: 12px; width: 100%; max-width: 1140px; margin: 0; padding: 0; list-style: none; }
-  .game { display: flex; height: 100%; box-sizing: border-box; align-items: center; gap: 12px; padding: 8px 16px 8px 8px; border-radius: 16px;
-          background: rgba(255, 255, 255, .09); color: #fff; text-decoration: none; }
-  .game:hover, .game:focus-visible { background: rgba(255, 255, 255, .18); }
-  .game img { width: 48px; height: 48px; border-radius: 11px; flex: none; }
-  .game span { font-size: 17px; font-weight: 700; }
-  .cafe { margin-top: 24px; padding: 10px 24px; border-radius: 999px; background: #f0b44c; color: #3a2618;
+  .games { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+  .game { position: relative; border-radius: 18px; background: var(--card); transition: background .15s, transform .15s; }
+  .game:hover, .game:focus-within { background: var(--card-hi); transform: translateY(-2px); }
+  .game.official { box-shadow: inset 0 0 0 1px rgba(240, 180, 76, .45); }
+  .game .main { display: flex; gap: 14px; align-items: center; height: 100%; box-sizing: border-box; padding: 12px 16px 12px 12px;
+                color: #fff; text-decoration: none; border-radius: 18px; }
+  .game .main:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .game img { width: 72px; height: 72px; border-radius: 16px; flex: none; object-fit: cover; background: rgba(0, 0, 0, .2); }
+  .game .txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding-right: 28px; }
+  .game strong { font-size: 17px; line-height: 1.3; overflow-wrap: anywhere; }
+  .game small { font-size: 13px; color: var(--muted); }
+  .game .sum { font-size: 14px; color: #e4ddd2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .game .store { align-self: flex-start; margin-top: 4px; font-size: 12px; font-weight: 700; color: var(--ink); background: var(--accent);
+                 padding: 2px 10px; border-radius: 999px; }
+  .game .report { position: absolute; top: 8px; right: 10px; font-size: 12px; color: var(--muted); text-decoration: none;
+                  padding: 2px 6px; border-radius: 8px; }
+  .game .report:hover, .game .report:focus-visible { color: #fff; background: rgba(0, 0, 0, .3); }
+
+  /* 홍보 안내 */
+  .promo { margin-top: 36px; padding: 20px; border-radius: 18px; background: linear-gradient(135deg, rgba(240, 180, 76, .16), rgba(124, 92, 255, .14));
+           border: 1px solid var(--line); text-align: center; }
+  .promo h2 { margin-top: 0; }
+  .promo p { margin: 0 0 16px; color: #e4ddd2; }
+  .promo a:not(.btn) { color: var(--accent-hi); }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+  .btn { display: inline-block; padding: 10px 22px; border-radius: 999px; background: var(--accent); color: var(--ink);
+         font-size: 16px; font-weight: 700; text-decoration: none; }
+  .btn:hover, .btn:focus-visible { background: var(--accent-hi); }
+  .btn.ghost { background: transparent; color: var(--text); box-shadow: inset 0 0 0 1px var(--line); }
+  .btn.ghost:hover, .btn.ghost:focus-visible { background: var(--card); }
+  .btn.off { opacity: .55; cursor: default; }
+  .btn.off:hover { background: var(--accent); }
+
+  .center { display: flex; justify-content: center; }
+  .cafe { margin-top: 28px; padding: 10px 24px; border-radius: 999px; background: #f0b44c; color: #3a2618;
           font-size: 16px; font-weight: 700; text-decoration: none; }
   .cafe:hover, .cafe:focus-visible { background: #f7c96d; }
+
+  footer { border-top: 1px solid var(--line); margin-top: 24px; padding: 20px 16px 32px; text-align: center; font-size: 13px; color: var(--muted); }
+  footer nav { display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: center; margin-bottom: 8px; }
+  footer a { color: var(--muted); }
 </style>
 </head>
 <body>
   <header class="hero" role="img" aria-label="InnoVerse Games"></header>
   <main>
     <h1 class="sr-only">InnoVerse Games</h1>
-    <ul class="games">
-      <li><a class="game" href="https://play.google.com/store/apps/details?id=com.innoverse.nyangdefense" target="_blank" rel="noopener">
-        <img src="img/nyangdefense.png" alt="" width="48" height="48"><span>냥냥디펜스</span></a></li>
-      <li><a class="game" href="https://play.google.com/store/apps/details?id=com.innoversegames.nyangSquad" target="_blank" rel="noopener">
-        <img src="img/nyangsquad.png" alt="" width="48" height="48"><span>냥냥방어대:지구방어군</span></a></li>
-    </ul>
-    <a class="cafe" href="https://cafe.naver.com/innoverse" target="_blank" rel="noopener">공식 카페 바로가기</a>
+    <!-- GAMES:START (이 사이는 _tools/games.mjs build 가 만든다. 직접 고치지 말 것) -->
+    <div class="tools">
+      <input class="search" type="search" placeholder="게임 이름 · 장르 찾기" aria-label="게임 찾기">
+      <div class="chips" role="group" aria-label="장르">
+        <button type="button" class="chip" aria-pressed="true" data-genre="">전체</button>
+        <button type="button" class="chip" aria-pressed="false" data-genre="전략">전략</button>
+      </div>
+    </div>
+
+    <section class="group" aria-labelledby="h-official">
+      <h2 id="h-official">이노버스게임즈 게임</h2>
+      <ul class="games">
+      <li class="game official" data-genre="전략" data-search="냥냥디펜스 innoversegames 전략 고양이 소환·합성 전략 타워 디펜스! 25종 고양이와 냥트리 성장, 과금 유도 없는 로컬 디펜스 게임">
+        <a class="main" href="https://play.google.com/store/apps/details?id=com.innoverse.nyangdefense" target="_blank" rel="noopener">
+          <img src="img/nyangdefense.png" alt="" width="72" height="72" loading="lazy">
+          <span class="txt">
+            <strong>냥냥디펜스</strong>
+            <small>InnoverseGames · 전략</small>
+            <span class="sum">고양이 소환·합성 전략 타워 디펜스! 25종 고양이와 냥트리 성장, 과금 유도 없는 로컬 디펜스 게임</span>
+            <span class="store">구글 플레이에서 받기</span>
+          </span>
+        </a>
+      </li>
+      <li class="game official" data-genre="전략" data-search="냥냥방어대:지구방어군 innoversegames 전략 귀여운 고양이 영웅들의 타워 디펜스! 웨이브마다 카드를 골라 나만의 조합으로 급식기를 지켜요">
+        <a class="main" href="https://play.google.com/store/apps/details?id=com.innoversegames.nyangSquad" target="_blank" rel="noopener">
+          <img src="img/nyangsquad.png" alt="" width="72" height="72" loading="lazy">
+          <span class="txt">
+            <strong>냥냥방어대:지구방어군</strong>
+            <small>InnoverseGames · 전략</small>
+            <span class="sum">귀여운 고양이 영웅들의 타워 디펜스! 웨이브마다 카드를 골라 나만의 조합으로 급식기를 지켜요</span>
+            <span class="store">구글 플레이에서 받기</span>
+          </span>
+        </a>
+      </li>
+      </ul>
+    </section>
+
+    <section class="group" aria-labelledby="h-others">
+      <h2 id="h-others">함께하는 게임 <small>개발자들이 홍보 신청한 게임</small></h2>
+      <p class="empty">아직 신청된 게임이 없습니다. 첫 번째로 게임을 알려 주세요!</p>
+    </section>
+
+    <p class="none" hidden>찾는 게임이 없습니다.</p>
+
+    <section class="promo">
+      <h2>내 게임도 알리고 싶다면</h2>
+      <p>누구나 무료로 게임을 홍보할 수 있습니다. 신청한 게임은 <a href="rules.html">운영 규정</a>에 맞는지 검토한 뒤 올라갑니다.</p>
+      <div class="row"><span class="btn off" aria-disabled="true">홍보 신청 준비 중</span><a class="btn ghost" href="rules.html">운영 규정 보기</a></div>
+    </section>
+    <!-- GAMES:END -->
+    <div class="center"><a class="cafe" href="https://cafe.naver.com/innoverse" target="_blank" rel="noopener">공식 카페 바로가기</a></div>
   </main>
+  <footer>
+    <nav><a href="rules.html">운영 규정</a><a href="privacy.html">개인정보 처리방침</a><a href="terms.html">이용 약관</a></nav>
+    <div>© InnoVerse Games</div>
+  </footer>
+<script>
+  // 게임 찾기 · 장르 고르기 (스크립트가 꺼져 있어도 목록은 그대로 보임)
+  (function () {
+    var search = document.querySelector(".search");
+    var chips = [].slice.call(document.querySelectorAll(".chip"));
+    var games = [].slice.call(document.querySelectorAll(".game"));
+    var none = document.querySelector(".none");
+    if (!search || !games.length) return;
+    var genre = "";
+    function apply() {
+      var q = search.value.trim().toLowerCase();
+      var shown = 0;
+      games.forEach(function (li) {
+        var ok = (!genre || li.dataset.genre === genre) && (!q || li.dataset.search.indexOf(q) >= 0);
+        li.hidden = !ok;
+        if (ok) shown++;
+      });
+      [].forEach.call(document.querySelectorAll(".group"), function (sec) {
+        var list = sec.querySelector(".games");
+        if (!list) { sec.hidden = !!(q || genre); return; }
+        sec.hidden = !list.querySelector(".game:not([hidden])");
+      });
+      none.hidden = shown > 0;
+    }
+    search.addEventListener("input", apply);
+    chips.forEach(function (c) {
+      c.addEventListener("click", function () {
+        genre = c.dataset.genre;
+        chips.forEach(function (x) { x.setAttribute("aria-pressed", x === c ? "true" : "false"); });
+        apply();
+      });
+    });
+  })();
+</script>
 </body>
 </html>

@@ -1,0 +1,469 @@
+#!/usr/bin/env node
+// 이노버스게임즈 홈페이지 게임 목록 관리 도구 (Node 18 이상, 따로 설치할 것 없음)
+//
+//   node _tools/games.mjs list                         게임 목록 보기
+//   node _tools/games.mjs info <링크>                  스토어 정보 · 규정 경고만 보기 (아무것도 바꾸지 않음)
+//   node _tools/games.mjs add <링크> [옵션]            게임 추가 (스토어에서 이름 · 아이콘 · 소개를 자동으로 가져옴)
+//        --official            이노버스게임즈 게임 (맨 위 구역)
+//        --title "이름" --developer "개발사" --genre "장르" --summary "한 줄 소개"   자동 값 대신 쓰기
+//        --icon <파일>         아이콘을 스토어 대신 이 파일로
+//        --note "메모"         검토 기록에 남길 메모 (예: 설문 3번째 신청)
+//        --force               규정 경고가 있어도 추가
+//   node _tools/games.mjs edit <id> --summary "..." [--title --developer --genre --link --official true|false]
+//   node _tools/games.mjs remove <id> --reason "이유"   게임 삭제 (아이콘도 지움, 검토 기록에 남김)
+//   node _tools/games.mjs check                        모든 링크 검사 (스토어에서 내려갔는지, 규정 경고)
+//   node _tools/games.mjs set-form submit|report <설문 링크>   홍보 신청 · 신고 설문 링크 정하기
+//   node _tools/games.mjs set-form report-entry <entry 번호>  신고 설문에 게임 이름을 미리 채울 칸 번호
+//   node _tools/games.mjs build                        games.json 으로 index.html 게임 목록 다시 만들기
+
+import { readFile, writeFile, mkdir, unlink, copyFile, appendFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { dirname, join, extname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const DATA = join(ROOT, "games.json");
+const INDEX = join(ROOT, "index.html");
+const ICON_DIR = join(ROOT, "img", "games");
+const LOG = join(ROOT, "_moderation", "log.md");
+const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36";
+
+// ───────── 공통 ─────────
+
+function parseArgs(argv) {
+  const pos = [], opt = {};
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a.startsWith("--")) {
+      const key = a.slice(2);
+      const next = argv[i + 1];
+      if (next === undefined || next.startsWith("--")) opt[key] = true;
+      else { opt[key] = next; i++; }
+    } else pos.push(a);
+  }
+  return { pos, opt };
+}
+
+async function load() {
+  return JSON.parse(await readFile(DATA, "utf8"));
+}
+
+async function save(data) {
+  await writeFile(DATA, JSON.stringify(data, null, 2) + "\n", "utf8");
+}
+
+function today() {
+  const d = new Date(Date.now() + 9 * 3600 * 1000); // 한국 시간
+  return d.toISOString().slice(0, 10);
+}
+
+async function log(action, game, text = "") {
+  await mkdir(dirname(LOG), { recursive: true });
+  if (!existsSync(LOG)) {
+    await writeFile(LOG, "# 검토 기록\n\n| 날짜 | 처리 | 게임 | 링크 | 이유 · 메모 |\n|---|---|---|---|---|\n", "utf8");
+  }
+  const cell = (s) => String(s ?? "").replace(/\|/g, "/").replace(/\n/g, " ");
+  await appendFile(LOG, `| ${today()} | ${action} | ${cell(game.title)} (${game.id}) | ${cell(game.link)} | ${cell(text)} |\n`, "utf8");
+}
+
+function die(msg) {
+  console.error("오류: " + msg);
+  process.exit(1);
+}
+
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function decodeEntities(s) {
+  return String(s ?? "")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+}
+
+// ───────── 링크 규정 ─────────
+
+const STORES = [
+  { name: "구글 플레이", test: (h, p) => h === "play.google.com" && p.startsWith("/store/apps/details") },
+  { name: "앱스토어", test: (h) => h === "apps.apple.com" },
+  { name: "원스토어", test: (h) => ["onestore.co.kr", "m.onestore.co.kr", "www.onestore.co.kr"].includes(h) },
+  { name: "갤럭시 스토어", test: (h) => h === "galaxystore.samsung.com" },
+  { name: "스팀", test: (h) => h === "store.steampowered.com" },
+  { name: "itch.io", test: (h) => h === "itch.io" || h.endsWith(".itch.io") },
+];
+
+function checkLink(raw, official) {
+  let u;
+  try { u = new URL(String(raw).trim()); } catch { return { ok: false, error: "링크 주소가 올바르지 않습니다." }; }
+  if (u.protocol !== "https:") return { ok: false, error: "https:// 링크만 받습니다." };
+  const host = u.hostname.toLowerCase();
+  const store = STORES.find((s) => s.test(host, u.pathname));
+  if (host === "play.google.com") {
+    const id = u.searchParams.get("id");
+    if (!id) return { ok: false, error: "구글 플레이 링크에 id 가 없습니다." };
+    u = new URL(`https://play.google.com/store/apps/details?id=${id}`); // 추적용 값 등 떼어 냄
+  }
+  if (store) return { ok: true, url: u.toString(), platform: store.name };
+  if (official) return { ok: true, url: u.toString(), platform: "웹" };
+  return { ok: false, error: "공식 스토어 링크가 아닙니다 (구글 플레이 · 앱스토어 · 원스토어 · 갤럭시 스토어 · 스팀 · itch.io 만 받음)." };
+}
+
+// ───────── 스토어 정보 가져오기 ─────────
+
+const PLAY_GENRES = {
+  GAME_ACTION: "액션", GAME_ADVENTURE: "어드벤처", GAME_ARCADE: "아케이드", GAME_BOARD: "보드", GAME_CARD: "카드",
+  GAME_CASINO: "카지노", GAME_CASUAL: "캐주얼", GAME_EDUCATIONAL: "교육", GAME_MUSIC: "음악", GAME_PUZZLE: "퍼즐",
+  GAME_RACING: "레이싱", GAME_ROLE_PLAYING: "롤플레잉", GAME_SIMULATION: "시뮬레이션", GAME_SPORTS: "스포츠",
+  GAME_STRATEGY: "전략", GAME_TRIVIA: "퀴즈", GAME_WORD: "단어",
+};
+
+function meta(html, name) {
+  const re = new RegExp(`<meta[^>]+(?:property|name)=["']${name}["'][^>]*content=["']([^"']*)["']`, "i");
+  const re2 = new RegExp(`<meta[^>]+content=["']([^"']*)["'][^>]*(?:property|name)=["']${name}["']`, "i");
+  const m = re.exec(html) || re2.exec(html);
+  return m ? decodeEntities(m[1]) : "";
+}
+
+function ldJson(html) {
+  const out = [];
+  const re = /<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+  let m;
+  while ((m = re.exec(html))) {
+    try { out.push(JSON.parse(m[1])); } catch { /* 무시 */ }
+  }
+  return out;
+}
+
+async function fetchPage(url) {
+  const u = new URL(url);
+  if (u.hostname === "play.google.com") { u.searchParams.set("hl", "ko"); u.searchParams.set("gl", "KR"); }
+  const res = await fetch(u, { headers: { "user-agent": UA, "accept-language": "ko-KR,ko;q=0.9" }, redirect: "follow" });
+  const html = res.ok ? await res.text() : "";
+  return { status: res.status, html };
+}
+
+// 스토어 페이지에서 정보와 규정 경고를 뽑는다
+async function storeInfo(url) {
+  const { status, html } = await fetchPage(url);
+  const info = { status, alive: status >= 200 && status < 300, warnings: [] };
+  if (!info.alive) {
+    info.warnings.push(`링크가 열리지 않습니다 (응답 ${status}). 스토어에서 내려갔거나 비공개일 수 있습니다.`);
+    return info;
+  }
+  info.title = meta(html, "og:title");
+  info.description = meta(html, "og:description") || meta(html, "description");
+  info.image = meta(html, "og:image");
+
+  const host = new URL(url).hostname;
+  if (host === "play.google.com") {
+    const app = ldJson(html).find((j) => j["@type"] === "SoftwareApplication");
+    if (app) {
+      info.title = app.name || info.title;
+      info.description = app.description || info.description;
+      info.image = app.image || info.image;
+      info.developer = app.author?.name || "";
+      info.category = app.applicationCategory || "";
+      info.rating = app.contentRating || "";
+      info.genre = PLAY_GENRES[info.category] || "";
+      if (!String(info.category).startsWith("GAME")) info.warnings.push(`게임이 아닙니다 (구글 플레이 분류: ${info.category || "알 수 없음"}).`);
+      if (info.category === "GAME_CASINO") info.warnings.push("카지노 분류입니다. 사행성 · 도박 규정을 확인해야 합니다.");
+      if (/청소년\s*이용\s*불가|18세|성인/.test(info.rating)) info.warnings.push(`이용 등급이 '${info.rating}' 입니다. 성인 게임은 받지 않습니다.`);
+    }
+    if (info.image) info.image = info.image.replace(/=[^=/]*$/, "") + "=s256";
+    info.title = (info.title || "").replace(/\s*-\s*Google Play[^-]*$/i, "");
+  } else if (host === "apps.apple.com") {
+    info.title = (info.title || "").replace(/\s+(?:on the App Store|-?\s*App Store)$/i, "").replace(/^App Store에서 제공하는\s*/, "");
+  }
+  info.title = (info.title || "").trim();
+  if (!info.title) info.warnings.push("스토어 페이지에서 게임 이름을 찾지 못했습니다.");
+  const text = `${info.title} ${info.description}`;
+  if (/카지노|바카라|슬롯머신|토토|도박|베팅|홀덤|성인|19금|야한/i.test(text)) {
+    info.warnings.push("이름이나 설명에 사행성 · 성인 관련 단어가 있습니다. 직접 확인이 필요합니다.");
+  }
+  return info;
+}
+
+function shortText(s, n) {
+  s = String(s || "").replace(/\s+/g, " ").trim();
+  if (s.length <= n) return s;
+  const cut = s.slice(0, n);
+  const stop = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("! "), cut.lastIndexOf("! "));
+  return (stop > n * 0.5 ? cut.slice(0, stop + 1) : cut.slice(0, n - 1) + "…").trim();
+}
+
+function makeId(link, title, games) {
+  let base = "";
+  try {
+    const u = new URL(link);
+    const pkg = u.searchParams.get("id");
+    if (pkg) base = pkg.split(".").pop();
+  } catch { /* 무시 */ }
+  if (!base) base = String(title).normalize("NFKD").replace(/[^\w]+/g, "-");
+  base = base.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "") || "game";
+  let id = base, n = 2;
+  while (games.some((g) => g.id === id)) id = `${base}-${n++}`;
+  return id;
+}
+
+async function saveIcon(id, { file, url }) {
+  await mkdir(ICON_DIR, { recursive: true });
+  if (file) {
+    const ext = extname(file).toLowerCase() || ".png";
+    if (![".png", ".jpg", ".jpeg", ".webp"].includes(ext)) die("아이콘은 png · jpg · webp 파일만 됩니다.");
+    if (!existsSync(file)) die(`아이콘 파일이 없습니다: ${file}`);
+    const abs = resolve(file);
+    if (abs.startsWith(join(ROOT, "img") + (process.platform === "win32" ? "\\" : "/"))) {
+      return abs.slice(ROOT.length + 1).replace(/\\/g, "/"); // 홈페이지 안에 이미 있는 그림은 그대로 씀
+    }
+    const dest = join(ICON_DIR, id + ext);
+    await copyFile(file, dest);
+    return `img/games/${id}${ext}`;
+  }
+  const res = await fetch(url, { headers: { "user-agent": UA } });
+  if (!res.ok) die(`아이콘을 내려받지 못했습니다 (응답 ${res.status}).`);
+  const type = res.headers.get("content-type") || "";
+  const ext = type.includes("webp") ? ".webp" : type.includes("jpeg") ? ".jpg" : type.includes("png") ? ".png" : "";
+  if (!ext) die(`아이콘 형식이 이미지가 아닙니다 (${type}).`);
+  const buf = Buffer.from(await res.arrayBuffer());
+  if (buf.length > 1024 * 1024) die("아이콘 파일이 1MB 보다 큽니다.");
+  await writeFile(join(ICON_DIR, id + ext), buf);
+  return `img/games/${id}${ext}`;
+}
+
+// ───────── index.html 만들기 ─────────
+
+function reportUrl(forms, game) {
+  if (!forms.report) return "";
+  if (!forms.reportEntry) return forms.report;
+  const u = new URL(forms.report);
+  u.searchParams.set("usp", "pp_url");
+  u.searchParams.set(`entry.${forms.reportEntry}`, `${game.title} (${game.id})`);
+  return u.toString();
+}
+
+function card(g, forms) {
+  const sub = [g.developer, g.genre].filter(Boolean).map(esc).join(" · ");
+  const rel = g.official ? "noopener" : "noopener nofollow ugc";
+  const report = reportUrl(forms, g);
+  return `      <li class="game${g.official ? " official" : ""}" data-genre="${esc(g.genre)}" data-search="${esc(`${g.title} ${g.developer} ${g.genre} ${g.summary}`.toLowerCase())}">
+        <a class="main" href="${esc(g.link)}" target="_blank" rel="${rel}">
+          <img src="${esc(g.icon)}" alt="" width="72" height="72" loading="lazy">
+          <span class="txt">
+            <strong>${esc(g.title)}</strong>
+            ${sub ? `<small>${sub}</small>` : ""}
+            ${g.summary ? `<span class="sum">${esc(g.summary)}</span>` : ""}
+            <span class="store">${esc(g.platform)}에서 받기</span>
+          </span>
+        </a>${report ? `
+        <a class="report" href="${esc(report)}" target="_blank" rel="noopener" title="규정에 맞지 않는 게임 신고" aria-label="${esc(g.title)} 신고">신고</a>` : ""}
+      </li>`;
+}
+
+async function build() {
+  const data = await load();
+  const forms = data.forms || {};
+  const official = data.games.filter((g) => g.official);
+  const others = data.games.filter((g) => !g.official);
+  const genres = [...new Set(data.games.map((g) => g.genre).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ko"));
+
+  const submitBtn = forms.submit
+    ? `<a class="btn" href="${esc(forms.submit)}" target="_blank" rel="noopener">내 게임 홍보 신청하기</a>`
+    : `<span class="btn off" aria-disabled="true">홍보 신청 준비 중</span>`;
+
+  const block = `<!-- GAMES:START (이 사이는 _tools/games.mjs build 가 만든다. 직접 고치지 말 것) -->
+    <div class="tools">
+      <input class="search" type="search" placeholder="게임 이름 · 장르 찾기" aria-label="게임 찾기">
+      <div class="chips" role="group" aria-label="장르">
+        <button type="button" class="chip" aria-pressed="true" data-genre="">전체</button>${genres.map((g) => `
+        <button type="button" class="chip" aria-pressed="false" data-genre="${esc(g)}">${esc(g)}</button>`).join("")}
+      </div>
+    </div>
+
+    <section class="group" aria-labelledby="h-official">
+      <h2 id="h-official">이노버스게임즈 게임</h2>
+      <ul class="games">
+${official.map((g) => card(g, forms)).join("\n")}
+      </ul>
+    </section>
+
+    <section class="group" aria-labelledby="h-others">
+      <h2 id="h-others">함께하는 게임 <small>개발자들이 홍보 신청한 게임</small></h2>
+      ${others.length ? `<ul class="games">
+${others.map((g) => card(g, forms)).join("\n")}
+      </ul>` : `<p class="empty">아직 신청된 게임이 없습니다. 첫 번째로 게임을 알려 주세요!</p>`}
+    </section>
+
+    <p class="none" hidden>찾는 게임이 없습니다.</p>
+
+    <section class="promo">
+      <h2>내 게임도 알리고 싶다면</h2>
+      <p>누구나 무료로 게임을 홍보할 수 있습니다. 신청한 게임은 <a href="rules.html">운영 규정</a>에 맞는지 검토한 뒤 올라갑니다.</p>
+      <div class="row">${submitBtn}<a class="btn ghost" href="rules.html">운영 규정 보기</a></div>
+    </section>
+    <!-- GAMES:END -->`;
+
+  const html = await readFile(INDEX, "utf8");
+  const re = /<!-- GAMES:START[\s\S]*?<!-- GAMES:END -->/;
+  if (!re.test(html)) die("index.html 에 GAMES:START / GAMES:END 표시가 없습니다.");
+  await writeFile(INDEX, html.replace(re, block), "utf8");
+  console.log(`index.html 을 다시 만들었습니다 (이노버스 ${official.length}개 · 함께하는 게임 ${others.length}개).`);
+}
+
+// ───────── 명령 ─────────
+
+function printInfo(info) {
+  console.log(`  응답: ${info.status}`);
+  if (info.title) console.log(`  이름: ${info.title}`);
+  if (info.developer) console.log(`  개발사: ${info.developer}`);
+  if (info.genre || info.category) console.log(`  장르: ${info.genre || "-"} (${info.category || "-"})`);
+  if (info.rating) console.log(`  등급: ${info.rating}`);
+  if (info.description) console.log(`  설명: ${shortText(info.description, 120)}`);
+  if (info.image) console.log(`  아이콘: ${info.image}`);
+  for (const w of info.warnings) console.log(`  ⚠ ${w}`);
+  if (!info.warnings.length) console.log("  규정 경고 없음");
+}
+
+async function main() {
+  const [cmd, ...rest] = process.argv.slice(2);
+  const { pos, opt } = parseArgs(rest);
+
+  switch (cmd) {
+    case "list": {
+      const data = await load();
+      for (const g of data.games) {
+        console.log(`${g.official ? "★" : " "} ${g.id.padEnd(18)} ${g.title} | ${g.developer} | ${g.genre} | ${g.link}`);
+      }
+      console.log(`모두 ${data.games.length}개`);
+      break;
+    }
+
+    case "info": {
+      const link = checkLink(pos[0] || "", !!opt.official);
+      if (!link.ok) die(link.error);
+      console.log(link.url);
+      printInfo(await storeInfo(link.url));
+      break;
+    }
+
+    case "add": {
+      const data = await load();
+      const official = !!opt.official;
+      const link = checkLink(pos[0] || "", official);
+      if (!link.ok) die(link.error);
+      const dup = data.games.find((g) => g.link === link.url);
+      if (dup) die(`이미 있는 게임입니다: ${dup.title} (${dup.id})`);
+
+      const info = await storeInfo(link.url);
+      printInfo(info);
+      if (info.warnings.length && !opt.force) die("규정 경고가 있어 추가하지 않았습니다. 확인 후에도 올릴 거라면 --force 를 붙이세요.");
+
+      const title = (opt.title || info.title || "").trim();
+      if (!title) die("게임 이름을 알 수 없습니다. --title 로 써 주세요.");
+      const id = makeId(link.url, title, data.games);
+      if (!opt.icon && !info.image) die("스토어에서 아이콘을 찾지 못했습니다. --icon 으로 파일을 주세요.");
+      const icon = await saveIcon(id, { file: opt.icon, url: info.image });
+
+      const game = {
+        id,
+        title: shortText(title, 40),
+        developer: shortText(opt.developer || info.developer || "", 40),
+        genre: shortText(opt.genre || info.genre || "", 20),
+        summary: shortText(opt.summary || info.description || "", 60),
+        link: link.url,
+        platform: link.platform,
+        icon,
+        official,
+        added: today(),
+      };
+      data.games.push(game);
+      await save(data);
+      await log("추가", game, [opt.note, info.warnings.length ? "경고 확인 후 추가: " + info.warnings.join(" / ") : ""].filter(Boolean).join(" · "));
+      console.log(`추가했습니다: ${game.title} (${game.id})`);
+      await build();
+      break;
+    }
+
+    case "edit": {
+      const data = await load();
+      const g = data.games.find((x) => x.id === pos[0]);
+      if (!g) die(`게임을 찾을 수 없습니다: ${pos[0]}`);
+      const changes = [];
+      for (const [k, n] of [["title", 40], ["developer", 40], ["genre", 20], ["summary", 60]]) {
+        if (typeof opt[k] === "string") { g[k] = shortText(opt[k], n); changes.push(k); }
+      }
+      if (typeof opt.official === "string") { g.official = opt.official === "true"; changes.push("official"); }
+      if (typeof opt.link === "string") {
+        const link = checkLink(opt.link, g.official);
+        if (!link.ok) die(link.error);
+        g.link = link.url; g.platform = link.platform; changes.push("link");
+      }
+      if (typeof opt.icon === "string") { g.icon = await saveIcon(g.id, { file: opt.icon }); changes.push("icon"); }
+      if (!changes.length) die("바꿀 내용이 없습니다.");
+      await save(data);
+      await log("수정", g, changes.join(", ") + (opt.note ? " · " + opt.note : ""));
+      console.log(`고쳤습니다: ${g.title} (${changes.join(", ")})`);
+      await build();
+      break;
+    }
+
+    case "remove": {
+      const data = await load();
+      const i = data.games.findIndex((x) => x.id === pos[0]);
+      if (i < 0) die(`게임을 찾을 수 없습니다: ${pos[0]}`);
+      if (typeof opt.reason !== "string" || !opt.reason.trim()) die('삭제 이유가 필요합니다: --reason "이유"');
+      const [g] = data.games.splice(i, 1);
+      if (g.icon.startsWith("img/games/")) {
+        const p = join(ROOT, g.icon);
+        if (existsSync(p)) await unlink(p);
+      }
+      await save(data);
+      await log("삭제", g, opt.reason);
+      console.log(`삭제했습니다: ${g.title} (${g.id})`);
+      await build();
+      break;
+    }
+
+    case "check": {
+      const data = await load();
+      let bad = 0;
+      for (const g of data.games) {
+        const info = await storeInfo(g.link);
+        const ws = [...info.warnings];
+        const core = (s) => String(s).split(/[:：]|\s-\s/)[0].replace(/\s+/g, "").toLowerCase();
+        if (info.alive && info.title && g.platform !== "웹" && core(info.title) !== core(g.title)) {
+          ws.push(`스토어의 게임 이름이 바뀌었습니다: '${g.title}' → '${info.title}'`);
+        }
+        if (ws.length) bad++;
+        console.log(`${ws.length ? "⚠" : "✓"} ${g.title} (${g.id}) — 응답 ${info.status}`);
+        for (const w of ws) console.log(`    ${w}`);
+      }
+      console.log(`\n검사 끝: ${data.games.length}개 중 확인 필요 ${bad}개`);
+      break;
+    }
+
+    case "set-form": {
+      const data = await load();
+      data.forms ||= {};
+      const [which, value] = pos;
+      if (which === "submit" || which === "report") {
+        if (value && !/^https:\/\/(docs\.google\.com\/forms|forms\.gle)\//.test(value)) die("구글 설문지 링크만 넣을 수 있습니다.");
+        data.forms[which] = value || "";
+      } else if (which === "report-entry") {
+        if (value && !/^\d+$/.test(value)) die("entry 번호는 숫자만 씁니다.");
+        data.forms.reportEntry = value || "";
+      } else die("set-form submit|report|report-entry <값>");
+      await save(data);
+      console.log(`설문 설정을 바꿨습니다: ${which} = ${value || "(비움)"}`);
+      await build();
+      break;
+    }
+
+    case "build":
+      await build();
+      break;
+
+    default:
+      console.log(await readFile(fileURLToPath(import.meta.url), "utf8").then((s) => s.split("\n").slice(1, 19).join("\n")));
+  }
+}
+
+main().catch((e) => die(e.message));

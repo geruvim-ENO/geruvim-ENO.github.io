@@ -1,0 +1,33 @@
+{
+  "forms": {
+    "submit": "",
+    "report": "",
+    "reportEntry": ""
+  },
+  "games": [
+    {
+      "id": "nyangdefense",
+      "title": "냥냥디펜스",
+      "developer": "InnoverseGames",
+      "genre": "전략",
+      "summary": "고양이 소환·합성 전략 타워 디펜스! 25종 고양이와 냥트리 성장, 과금 유도 없는 로컬 디펜스 게임",
+      "link": "https://play.google.com/store/apps/details?id=com.innoverse.nyangdefense",
+      "platform": "구글 플레이",
+      "icon": "img/nyangdefense.png",
+      "official": true,
+      "added": "2026-12-06"
+    },
+    {
+      "id": "nyangsquad",
+      "title": "냥냥방어대:지구방어군",
+      "developer": "InnoverseGames",
+      "genre": "전략",
+      "summary": "귀여운 고양이 영웅들의 타워 디펜스! 웨이브마다 카드를 골라 나만의 조합으로 급식기를 지켜요",
+      "link": "https://play.google.com/store/apps/details?id=com.innoversegames.nyangSquad",
+      "platform": "구글 플레이",
+      "icon": "img/nyangsquad.png",
+      "official": true,
+      "added": "2026-12-06"
+    }
+  ]
+}
