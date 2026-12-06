@@ -1,6 +1,22 @@
 # 구글 설문지 만드는 법
 
-설문지는 사용자의 구글 계정에서 만든다 (forms.google.com). 두 개를 만든다.
+설문지는 사용자의 구글 계정에서 만든다. 두 개(홍보 신청 · 신고)와 응답 스프레드시트 하나.
+
+## 자동으로 만들기 (추천)
+
+[`create-forms.gs`](create-forms.gs) 를 한 번 실행하면 아래 항목 그대로 설문지 2개 · 응답 시트('홍보 신청' · '신고' 탭, 맨 오른쪽 '처리' 칸)가 만들어진다.
+
+1. https://script.google.com → **새 프로젝트**
+2. 있는 글을 모두 지우고 `create-forms.gs` 내용을 붙여 넣기 → 저장
+3. 함수 `createInnoverseForms` 선택 → **실행** → 권한 허용 (사용자가 직접)
+4. 실행 로그의 `===== 결과 =====` 부분을 Claude 에게 주면 홈페이지에 연결한다:
+   ```
+   node _tools/games.mjs set-form submit <submit=...>
+   node _tools/games.mjs set-form report <report=...>
+   node _tools/games.mjs set-form report-entry <reportEntry=...>
+   ```
+
+아래는 손으로 만들 때의 항목 정리 (스크립트도 같은 내용).
 
 ## 공통 설정 (설정 → 응답)
 
