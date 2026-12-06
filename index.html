@@ -52,6 +52,9 @@
   .game .txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding-right: 28px; }
   .game strong { font-size: 17px; line-height: 1.3; overflow-wrap: anywhere; }
   .game small { font-size: 13px; color: var(--muted); }
+  .game .stage { display: inline-block; vertical-align: 2px; font-style: normal; font-size: 11px; font-weight: 700; padding: 1px 7px;
+                 border-radius: 6px; color: #fff; background: #7c5cff; }
+  .game .stage.beta { background: #2f9e8f; }
   .game .sum { font-size: 14px; color: #e4ddd2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .game .store { align-self: flex-start; margin-top: 4px; font-size: 12px; font-weight: 700; color: var(--ink); background: var(--accent);
                  padding: 2px 10px; border-radius: 999px; }
@@ -91,16 +94,16 @@
     <!-- GAMES:START (이 사이는 _tools/games.mjs build 가 만든다. 직접 고치지 말 것) -->
     <div class="tools">
       <input class="search" type="search" placeholder="게임 이름 · 장르 찾기" aria-label="게임 찾기">
-      <div class="chips" role="group" aria-label="장르">
-        <button type="button" class="chip" aria-pressed="true" data-genre="">전체</button>
-        <button type="button" class="chip" aria-pressed="false" data-genre="전략">전략</button>
+      <div class="chips" role="group" aria-label="게임 고르기">
+        <button type="button" class="chip" aria-pressed="true" data-filter="">전체</button>
+        <button type="button" class="chip" aria-pressed="false" data-filter="genre:전략">전략</button>
       </div>
     </div>
 
     <section class="group" aria-labelledby="h-official">
       <h2 id="h-official">이노버스게임즈 게임</h2>
       <ul class="games">
-      <li class="game official" data-genre="전략" data-search="냥냥디펜스 innoversegames 전략 고양이 소환·합성 전략 타워 디펜스! 25종 고양이와 냥트리 성장, 과금 유도 없는 로컬 디펜스 게임">
+      <li class="game official" data-genre="전략" data-stage="released" data-search="냥냥디펜스 innoversegames 전략  고양이 소환·합성 전략 타워 디펜스! 25종 고양이와 냥트리 성장, 과금 유도 없는 로컬 디펜스 게임">
         <a class="main" href="https://play.google.com/store/apps/details?id=com.innoverse.nyangdefense" target="_blank" rel="noopener">
           <img src="img/nyangdefense.png" alt="" width="72" height="72" loading="lazy">
           <span class="txt">
@@ -111,7 +114,7 @@
           </span>
         </a>
       </li>
-      <li class="game official" data-genre="전략" data-search="냥냥방어대:지구방어군 innoversegames 전략 귀여운 고양이 영웅들의 타워 디펜스! 웨이브마다 카드를 골라 나만의 조합으로 급식기를 지켜요">
+      <li class="game official" data-genre="전략" data-stage="released" data-search="냥냥방어대:지구방어군 innoversegames 전략  귀여운 고양이 영웅들의 타워 디펜스! 웨이브마다 카드를 골라 나만의 조합으로 급식기를 지켜요">
         <a class="main" href="https://play.google.com/store/apps/details?id=com.innoversegames.nyangSquad" target="_blank" rel="noopener">
           <img src="img/nyangsquad.png" alt="" width="72" height="72" loading="lazy">
           <span class="txt">
@@ -134,7 +137,7 @@
 
     <section class="promo">
       <h2>내 게임도 알리고 싶다면</h2>
-      <p>구글 플레이에 게임을 올린 개인 · 인디 · 소규모 개발자라면 무료로 홍보할 수 있습니다. 신청한 게임은 <a href="rules.html">운영 규정</a>에 맞는지 검토한 뒤 올라갑니다.</p>
+      <p>구글 플레이에 게임을 올린 개인 · 인디 · 소규모 개발자라면 무료로 홍보할 수 있습니다. 출시한 게임은 물론 사전 등록 · 베타 테스터 모집도 알릴 수 있어요. 신청한 게임은 <a href="rules.html">운영 규정</a>에 맞는지 검토한 뒤 올라갑니다.</p>
       <div class="row"><span class="btn off" aria-disabled="true">홍보 신청 준비 중</span><a class="btn ghost" href="rules.html">운영 규정 보기</a></div>
     </section>
     <!-- GAMES:END -->
@@ -152,18 +155,19 @@
     var games = [].slice.call(document.querySelectorAll(".game"));
     var none = document.querySelector(".none");
     if (!search || !games.length) return;
-    var genre = "";
+    var filter = ""; // "genre:전략" 또는 "stage:beta"
     function apply() {
       var q = search.value.trim().toLowerCase();
       var shown = 0;
+      var key = filter.split(":")[0], val = filter.slice(key.length + 1);
       games.forEach(function (li) {
-        var ok = (!genre || li.dataset.genre === genre) && (!q || li.dataset.search.indexOf(q) >= 0);
+        var ok = (!filter || li.dataset[key] === val) && (!q || li.dataset.search.indexOf(q) >= 0);
         li.hidden = !ok;
         if (ok) shown++;
       });
       [].forEach.call(document.querySelectorAll(".group"), function (sec) {
         var list = sec.querySelector(".games");
-        if (!list) { sec.hidden = !!(q || genre); return; }
+        if (!list) { sec.hidden = !!(q || filter); return; }
         sec.hidden = !list.querySelector(".game:not([hidden])");
       });
       none.hidden = shown > 0;
@@ -171,7 +175,7 @@
     search.addEventListener("input", apply);
     chips.forEach(function (c) {
       c.addEventListener("click", function () {
-        genre = c.dataset.genre;
+        filter = c.dataset.filter;
         chips.forEach(function (x) { x.setAttribute("aria-pressed", x === c ? "true" : "false"); });
         apply();
       });

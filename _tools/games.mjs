@@ -10,7 +10,8 @@
 //        --icon <파일>         아이콘을 스토어 대신 이 파일로
 //        --note "메모"         검토 기록에 남길 메모 (예: 설문 3번째 신청)
 //        --force               규정 경고가 있어도 추가
-//   node _tools/games.mjs edit <id> --summary "..." [--title --developer --genre --link --official true|false]
+//   node _tools/games.mjs edit <id> --summary "..." [--title --developer --genre --link --icon --stage --official true|false]
+//        --stage released|prereg|beta   게임 상태 (출시 · 사전 등록 · 베타 테스트). add 에서도 쓸 수 있고, 안 쓰면 자동으로 추정
 //   node _tools/games.mjs remove <id> --reason "이유"   게임 삭제 (아이콘도 지움, 검토 기록에 남김)
 //   node _tools/games.mjs check                        모든 링크 검사 (스토어에서 내려갔는지, 규정 경고)
 //   node _tools/games.mjs set-form submit|report <설문 링크>   홍보 신청 · 신고 설문 링크 정하기
@@ -97,6 +98,11 @@ function checkLink(raw, official) {
   try { u = new URL(String(raw).trim()); } catch { return { ok: false, error: "링크 주소가 올바르지 않습니다." }; }
   if (u.protocol !== "https:") return { ok: false, error: "https:// 링크만 받습니다." };
   const host = u.hostname.toLowerCase();
+  // 구글 플레이 테스트 참여 페이지 (베타 테스터 모집)
+  const testing = host === "play.google.com" && /^\/apps\/(?:internaltest\/)?testing\/([\w.]+)\/?$/.exec(u.pathname);
+  if (testing) {
+    return { ok: true, url: `https://play.google.com/apps/testing/${testing[1]}`, platform: "구글 플레이", pkg: testing[1], testing: true };
+  }
   const store = STORES.find((s) => s.test(host, u.pathname));
   if (host === "play.google.com") {
     const id = u.searchParams.get("id");
@@ -106,8 +112,15 @@ function checkLink(raw, official) {
   // 운영 규정(2026-12-06): 홍보 신청 게임은 구글 플레이 게임만. 이노버스 게임(--official)은 어느 링크든 됨
   if (official) return { ok: true, url: u.toString(), platform: store ? store.name : "웹" };
   if (store && store.name === "구글 플레이") return { ok: true, url: u.toString(), platform: store.name };
-  return { ok: false, error: "구글 플레이 게임 링크(https://play.google.com/store/apps/details?id=...)만 받습니다." };
+  return { ok: false, error: "구글 플레이 링크(게임 페이지 play.google.com/store/apps/details?id=... 또는 테스트 참여 페이지 play.google.com/apps/testing/...)만 받습니다." };
 }
+
+// 게임 상태 (운영 규정 2026-12-06: 출시 · 사전 등록 · 베타 테스터 모집)
+const STAGES = {
+  released: { label: "", button: (p) => `${p}에서 받기` },
+  prereg: { label: "사전 등록", button: () => "사전 등록하기" },
+  beta: { label: "베타 테스트", button: () => "베타 참여하기" },
+};
 
 // 운영 규정(2026-12-06): 개인 · 인디 · 소규모 개발사만. 아래 이름이 개발사에 들어 있으면 경고 (최종 판단은 사람 눈으로)
 const BIG_PUBLISHERS = [
@@ -169,10 +182,17 @@ async function fetchPage(url) {
 
 // 스토어 페이지에서 정보와 규정 경고를 뽑는다
 async function storeInfo(url) {
+  // 테스트 참여 페이지는 로그인해야 보이므로, 같은 패키지의 게임 페이지에서 정보를 읽는다
+  const testing = /^https:\/\/play\.google\.com\/apps\/testing\/([\w.]+)$/.exec(url);
+  if (testing) url = `https://play.google.com/store/apps/details?id=${testing[1]}`;
   const { status, html } = await fetchPage(url);
-  const info = { status, alive: status >= 200 && status < 300, warnings: [] };
+  const info = { status, alive: status >= 200 && status < 300, warnings: [], testing: !!testing };
   if (!info.alive) {
-    info.warnings.push(`링크가 열리지 않습니다 (응답 ${status}). 스토어에서 내려갔거나 비공개일 수 있습니다.`);
+    if (testing) {
+      info.warnings.push(`구글 플레이에 공개된 게임 페이지가 없는 비공개 테스트입니다 (응답 ${status}). 게임인지 · 개발사 규모를 직접 확인하고, --title --developer --icon 으로 정보를 써 주세요.`);
+    } else {
+      info.warnings.push(`링크가 열리지 않습니다 (응답 ${status}). 스토어에서 내려갔거나 비공개일 수 있습니다.`);
+    }
     return info;
   }
   info.title = meta(html, "og:title");
@@ -195,9 +215,9 @@ async function storeInfo(url) {
       if (/청소년\s*이용\s*불가|18세|성인/.test(info.rating)) info.warnings.push(`이용 등급이 '${info.rating}' 입니다. 성인 게임은 받지 않습니다.`);
       const big = bigPublisher(info.developer);
       if (big) info.warnings.push(`개발사 '${info.developer}' 가 대형 게임사 · 퍼블리셔로 보입니다 ('${big}'). 개인 · 인디 · 소규모 개발사만 받습니다.`);
-      const pre = /사전\s*등록|pre-?regist/i.test(html.slice(0, 400000)) && !/"offers"/.test(html);
-      if (pre) info.warnings.push("사전 등록만 열려 있는 게임으로 보입니다. 정식 공개된 게임만 받습니다.");
     }
+    // 사전 등록 페이지에는 가격(offers) 정보가 없고 '사전 등록' 버튼이 있다 (추정이라 --stage 로 바꿀 수 있음)
+    info.prereg = !/"offers"\s*:/.test(html) && /사전\s*등록|pre-?regist/i.test(html);
     if (info.image) info.image = info.image.replace(/=[^=/]*$/, "") + "=s256";
     info.title = (info.title || "").replace(/\s*-\s*Google Play[^-]*$/i, "");
   } else if (host === "apps.apple.com") {
@@ -220,11 +240,21 @@ function shortText(s, n) {
   return (stop > n * 0.5 ? cut.slice(0, stop + 1) : cut.slice(0, n - 1) + "…").trim();
 }
 
+// 구글 플레이 링크에서 패키지 이름 (게임 페이지 · 테스트 참여 페이지 둘 다)
+function pkgOf(link) {
+  try {
+    const u = new URL(link);
+    if (u.hostname !== "play.google.com") return "";
+    const t = /^\/apps\/(?:internaltest\/)?testing\/([\w.]+)/.exec(u.pathname);
+    return t ? t[1] : u.searchParams.get("id") || "";
+  } catch { return ""; }
+}
+
 function makeId(link, title, games) {
   let base = "";
   try {
     const u = new URL(link);
-    const pkg = u.searchParams.get("id");
+    const pkg = pkgOf(link);
     if (pkg) base = pkg.split(".").pop();
   } catch { /* 무시 */ }
   if (!base) base = String(title).normalize("NFKD").replace(/[^\w]+/g, "-");
@@ -236,6 +266,7 @@ function makeId(link, title, games) {
 
 async function saveIcon(id, { file, url }) {
   await mkdir(ICON_DIR, { recursive: true });
+  if (file && /^https:\/\//.test(file)) { url = file; file = null; } // --icon 에 그림 주소를 줘도 됨
   if (file) {
     const ext = extname(file).toLowerCase() || ".png";
     if (![".png", ".jpg", ".jpeg", ".webp"].includes(ext)) die("아이콘은 png · jpg · webp 파일만 됩니다.");
@@ -274,14 +305,16 @@ function card(g, forms) {
   const sub = [g.developer, g.genre].filter(Boolean).map(esc).join(" · ");
   const rel = g.official ? "noopener" : "noopener nofollow ugc";
   const report = reportUrl(forms, g);
-  return `      <li class="game${g.official ? " official" : ""}" data-genre="${esc(g.genre)}" data-search="${esc(`${g.title} ${g.developer} ${g.genre} ${g.summary}`.toLowerCase())}">
+  const stage = STAGES[g.stage] || STAGES.released;
+  const stageKey = STAGES[g.stage] ? g.stage : "released";
+  return `      <li class="game${g.official ? " official" : ""}" data-genre="${esc(g.genre)}" data-stage="${stageKey}" data-search="${esc(`${g.title} ${g.developer} ${g.genre} ${stage.label} ${g.summary}`.toLowerCase())}">
         <a class="main" href="${esc(g.link)}" target="_blank" rel="${rel}">
           <img src="${esc(g.icon)}" alt="" width="72" height="72" loading="lazy">
           <span class="txt">
-            <strong>${esc(g.title)}</strong>
+            <strong>${stage.label ? `<em class="stage ${stageKey}">${stage.label}</em> ` : ""}${esc(g.title)}</strong>
             ${sub ? `<small>${sub}</small>` : ""}
             ${g.summary ? `<span class="sum">${esc(g.summary)}</span>` : ""}
-            <span class="store">${esc(g.platform)}에서 받기</span>
+            <span class="store">${esc(stage.button(g.platform))}</span>
           </span>
         </a>${report ? `
         <a class="report" href="${esc(report)}" target="_blank" rel="noopener" title="규정에 맞지 않는 게임 신고" aria-label="${esc(g.title)} 신고">신고</a>` : ""}
@@ -294,6 +327,9 @@ async function build() {
   const official = data.games.filter((g) => g.official);
   const others = data.games.filter((g) => !g.official);
   const genres = [...new Set(data.games.map((g) => g.genre).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ko"));
+  const stages = ["prereg", "beta"].filter((s) => data.games.some((g) => g.stage === s));
+  const chip = (filter, label) => `
+        <button type="button" class="chip" aria-pressed="false" data-filter="${esc(filter)}">${esc(label)}</button>`;
 
   const submitBtn = forms.submit
     ? `<a class="btn" href="${esc(forms.submit)}" target="_blank" rel="noopener">내 게임 홍보 신청하기</a>`
@@ -302,9 +338,8 @@ async function build() {
   const block = `<!-- GAMES:START (이 사이는 _tools/games.mjs build 가 만든다. 직접 고치지 말 것) -->
     <div class="tools">
       <input class="search" type="search" placeholder="게임 이름 · 장르 찾기" aria-label="게임 찾기">
-      <div class="chips" role="group" aria-label="장르">
-        <button type="button" class="chip" aria-pressed="true" data-genre="">전체</button>${genres.map((g) => `
-        <button type="button" class="chip" aria-pressed="false" data-genre="${esc(g)}">${esc(g)}</button>`).join("")}
+      <div class="chips" role="group" aria-label="게임 고르기">
+        <button type="button" class="chip" aria-pressed="true" data-filter="">전체</button>${stages.map((s) => chip(`stage:${s}`, STAGES[s].label)).join("")}${genres.map((g) => chip(`genre:${g}`, g)).join("")}
       </div>
     </div>
 
@@ -326,7 +361,7 @@ ${others.map((g) => card(g, forms)).join("\n")}
 
     <section class="promo">
       <h2>내 게임도 알리고 싶다면</h2>
-      <p>구글 플레이에 게임을 올린 개인 · 인디 · 소규모 개발자라면 무료로 홍보할 수 있습니다. 신청한 게임은 <a href="rules.html">운영 규정</a>에 맞는지 검토한 뒤 올라갑니다.</p>
+      <p>구글 플레이에 게임을 올린 개인 · 인디 · 소규모 개발자라면 무료로 홍보할 수 있습니다. 출시한 게임은 물론 사전 등록 · 베타 테스터 모집도 알릴 수 있어요. 신청한 게임은 <a href="rules.html">운영 규정</a>에 맞는지 검토한 뒤 올라갑니다.</p>
       <div class="row">${submitBtn}<a class="btn ghost" href="rules.html">운영 규정 보기</a></div>
     </section>
     <!-- GAMES:END -->`;
@@ -348,6 +383,7 @@ function printInfo(info) {
   if (info.rating) console.log(`  등급: ${info.rating}`);
   if (info.description) console.log(`  설명: ${shortText(info.description, 120)}`);
   if (info.image) console.log(`  아이콘: ${info.image}`);
+  console.log(`  게임 상태 (추정): ${info.testing ? "베타 테스트" : info.prereg ? "사전 등록" : "출시"}`);
   for (const w of info.warnings) console.log(`  ⚠ ${w}`);
   if (!info.warnings.length) console.log("  규정 경고 없음");
 }
@@ -360,7 +396,7 @@ async function main() {
     case "list": {
       const data = await load();
       for (const g of data.games) {
-        console.log(`${g.official ? "★" : " "} ${g.id.padEnd(18)} ${g.title} | ${g.developer} | ${g.genre} | ${g.link}`);
+        console.log(`${g.official ? "★" : " "} ${g.id.padEnd(18)} ${g.title} | ${g.developer} | ${g.genre} | ${(STAGES[g.stage] || STAGES.released).label || "출시"} | ${g.link}`);
       }
       console.log(`모두 ${data.games.length}개`);
       break;
@@ -379,7 +415,8 @@ async function main() {
       const official = !!opt.official;
       const link = checkLink(pos[0] || "", official);
       if (!link.ok) die(link.error);
-      const dup = data.games.find((g) => g.link === link.url);
+      const pkg = pkgOf(link.url);
+      const dup = data.games.find((g) => g.link === link.url || (pkg && pkgOf(g.link) === pkg));
       if (dup) die(`이미 있는 게임입니다: ${dup.title} (${dup.id})`);
 
       const info = await storeInfo(link.url);
@@ -389,6 +426,8 @@ async function main() {
       const title = (opt.title || info.title || "").trim();
       if (!title) die("게임 이름을 알 수 없습니다. --title 로 써 주세요.");
       const id = makeId(link.url, title, data.games);
+      if (opt.stage && !STAGES[opt.stage]) die("--stage 는 released(출시) · prereg(사전 등록) · beta(베타 테스트) 중 하나입니다.");
+      const stage = opt.stage || (info.testing ? "beta" : info.prereg ? "prereg" : "released");
       if (!opt.icon && !info.image) die("스토어에서 아이콘을 찾지 못했습니다. --icon 으로 파일을 주세요.");
       const icon = await saveIcon(id, { file: opt.icon, url: info.image });
 
@@ -402,6 +441,7 @@ async function main() {
         platform: link.platform,
         icon,
         official,
+        stage,
         added: today(),
       };
       data.games.push(game);
@@ -421,6 +461,10 @@ async function main() {
         if (typeof opt[k] === "string") { g[k] = shortText(opt[k], n); changes.push(k); }
       }
       if (typeof opt.official === "string") { g.official = opt.official === "true"; changes.push("official"); }
+      if (typeof opt.stage === "string") {
+        if (!STAGES[opt.stage]) die("--stage 는 released(출시) · prereg(사전 등록) · beta(베타 테스트) 중 하나입니다.");
+        g.stage = opt.stage; changes.push("stage");
+      }
       if (typeof opt.link === "string") {
         const link = checkLink(opt.link, g.official);
         if (!link.ok) die(link.error);
@@ -463,6 +507,8 @@ async function main() {
         if (info.alive && info.title && g.platform !== "웹" && core(info.title) !== core(g.title)) {
           ws.push(`스토어의 게임 이름이 바뀌었습니다: '${g.title}' → '${info.title}'`);
         }
+        if (g.stage === "prereg" && info.alive && !info.prereg) ws.push(`정식 출시된 것 같습니다 → edit ${g.id} --stage released`);
+        if ((g.stage || "released") === "released" && info.prereg) ws.push(`사전 등록 페이지로 보입니다 → edit ${g.id} --stage prereg`);
         if (ws.length) bad++;
         console.log(`${ws.length ? "⚠" : "✓"} ${g.title} (${g.id}) — 응답 ${info.status}`);
         for (const w of ws) console.log(`    ${w}`);
