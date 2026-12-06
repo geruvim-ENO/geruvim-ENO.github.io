@@ -4,6 +4,7 @@
 //   node _tools/games.mjs list                         게임 목록 보기
 //   node _tools/games.mjs info <링크>                  스토어 정보 · 규정 경고만 보기 (아무것도 바꾸지 않음)
 //   node _tools/games.mjs add <링크> [옵션]            게임 추가 (스토어에서 이름 · 아이콘 · 소개를 자동으로 가져옴)
+//        홍보 신청 게임은 구글 플레이 링크만 됨. 대형 게임사 · 사전 등록 게임은 경고 (운영 규정 2026-12-06)
 //        --official            이노버스게임즈 게임 (맨 위 구역)
 //        --title "이름" --developer "개발사" --genre "장르" --summary "한 줄 소개"   자동 값 대신 쓰기
 //        --icon <파일>         아이콘을 스토어 대신 이 파일로
@@ -102,9 +103,34 @@ function checkLink(raw, official) {
     if (!id) return { ok: false, error: "구글 플레이 링크에 id 가 없습니다." };
     u = new URL(`https://play.google.com/store/apps/details?id=${id}`); // 추적용 값 등 떼어 냄
   }
-  if (store) return { ok: true, url: u.toString(), platform: store.name };
-  if (official) return { ok: true, url: u.toString(), platform: "웹" };
-  return { ok: false, error: "공식 스토어 링크가 아닙니다 (구글 플레이 · 앱스토어 · 원스토어 · 갤럭시 스토어 · 스팀 · itch.io 만 받음)." };
+  // 운영 규정(2026-12-06): 홍보 신청 게임은 구글 플레이 게임만. 이노버스 게임(--official)은 어느 링크든 됨
+  if (official) return { ok: true, url: u.toString(), platform: store ? store.name : "웹" };
+  if (store && store.name === "구글 플레이") return { ok: true, url: u.toString(), platform: store.name };
+  return { ok: false, error: "구글 플레이 게임 링크(https://play.google.com/store/apps/details?id=...)만 받습니다." };
+}
+
+// 운영 규정(2026-12-06): 개인 · 인디 · 소규모 개발사만. 아래 이름이 개발사에 들어 있으면 경고 (최종 판단은 사람 눈으로)
+const BIG_PUBLISHERS = [
+  "nexon", "넥슨", "netmarble", "넷마블", "ncsoft", "엔씨소프트", "krafton", "크래프톤", "pubg", "com2us", "컴투스",
+  "gamevil", "게임빌", "smilegate", "스마일게이트", "kakao games", "카카오게임즈", "webzen", "웹젠", "pearl abyss", "펄어비스",
+  "neowiz", "네오위즈", "wemade", "위메이드", "devsisters", "데브시스터즈", "gravity", "그라비티", "nhn", "line games", "라인게임즈",
+  "shift up", "시프트업", "joycity", "조이시티", "supercell", "tencent", "netease", "mihoyo", "hoyoverse", "cognosphere",
+  "king.com", "activision", "blizzard", "electronic arts", "ea swiss", "ubisoft", "playrix", "zynga", "rovio", "moon active",
+  "playtika", "scopely", "square enix", "bandai namco", "sega", "konami", "capcom", "nintendo", "sony", "lilith", "moonton",
+  "garena", "sea limited", "habby", "voodoo", "supersonic", "azur games", "miniclip", "gameloft", "niantic", "roblox",
+  "epic games", "take-two", "warner bros", "netflix", "google llc", "microsoft", "samsung",
+];
+
+// 단어 단위로 비교한다 (InnoverseGames 안의 'sega' 같은 글자 일부는 무시).
+// 한글 이름은 뒤에 '코리아' 등이 붙을 수 있어 앞쪽 경계만 본다.
+function bigPublisher(name) {
+  const n = String(name || "").toLowerCase();
+  const edge = "[^a-z0-9가-힣]";
+  return BIG_PUBLISHERS.find((p) => {
+    const q = p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const right = /[가-힣]/.test(p) ? "" : `(?=$|${edge})`;
+    return new RegExp(`(?:^|${edge})${q}${right}`).test(n);
+  }) || "";
 }
 
 // ───────── 스토어 정보 가져오기 ─────────
@@ -167,6 +193,10 @@ async function storeInfo(url) {
       if (!String(info.category).startsWith("GAME")) info.warnings.push(`게임이 아닙니다 (구글 플레이 분류: ${info.category || "알 수 없음"}).`);
       if (info.category === "GAME_CASINO") info.warnings.push("카지노 분류입니다. 사행성 · 도박 규정을 확인해야 합니다.");
       if (/청소년\s*이용\s*불가|18세|성인/.test(info.rating)) info.warnings.push(`이용 등급이 '${info.rating}' 입니다. 성인 게임은 받지 않습니다.`);
+      const big = bigPublisher(info.developer);
+      if (big) info.warnings.push(`개발사 '${info.developer}' 가 대형 게임사 · 퍼블리셔로 보입니다 ('${big}'). 개인 · 인디 · 소규모 개발사만 받습니다.`);
+      const pre = /사전\s*등록|pre-?regist/i.test(html.slice(0, 400000)) && !/"offers"/.test(html);
+      if (pre) info.warnings.push("사전 등록만 열려 있는 게임으로 보입니다. 정식 공개된 게임만 받습니다.");
     }
     if (info.image) info.image = info.image.replace(/=[^=/]*$/, "") + "=s256";
     info.title = (info.title || "").replace(/\s*-\s*Google Play[^-]*$/i, "");
@@ -286,7 +316,7 @@ ${official.map((g) => card(g, forms)).join("\n")}
     </section>
 
     <section class="group" aria-labelledby="h-others">
-      <h2 id="h-others">함께하는 게임 <small>개발자들이 홍보 신청한 게임</small></h2>
+      <h2 id="h-others">함께하는 게임 <small>개인 · 인디 개발자들의 게임</small></h2>
       ${others.length ? `<ul class="games">
 ${others.map((g) => card(g, forms)).join("\n")}
       </ul>` : `<p class="empty">아직 신청된 게임이 없습니다. 첫 번째로 게임을 알려 주세요!</p>`}
@@ -296,7 +326,7 @@ ${others.map((g) => card(g, forms)).join("\n")}
 
     <section class="promo">
       <h2>내 게임도 알리고 싶다면</h2>
-      <p>누구나 무료로 게임을 홍보할 수 있습니다. 신청한 게임은 <a href="rules.html">운영 규정</a>에 맞는지 검토한 뒤 올라갑니다.</p>
+      <p>구글 플레이에 게임을 올린 개인 · 인디 · 소규모 개발자라면 무료로 홍보할 수 있습니다. 신청한 게임은 <a href="rules.html">운영 규정</a>에 맞는지 검토한 뒤 올라갑니다.</p>
       <div class="row">${submitBtn}<a class="btn ghost" href="rules.html">운영 규정 보기</a></div>
     </section>
     <!-- GAMES:END -->`;
@@ -428,6 +458,7 @@ async function main() {
       for (const g of data.games) {
         const info = await storeInfo(g.link);
         const ws = [...info.warnings];
+        if (!g.official && g.platform !== "구글 플레이") ws.push("구글 플레이 게임이 아닙니다 (운영 규정: 구글 플레이 게임만).");
         const core = (s) => String(s).split(/[:：]|\s-\s/)[0].replace(/\s+/g, "").toLowerCase();
         if (info.alive && info.title && g.platform !== "웹" && core(info.title) !== core(g.title)) {
           ws.push(`스토어의 게임 이름이 바뀌었습니다: '${g.title}' → '${info.title}'`);
