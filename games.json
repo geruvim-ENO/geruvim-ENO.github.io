@@ -53,11 +53,11 @@
       "developer": "InnoverseGames",
       "genre": "전략",
       "summary": "구슬을 소환·합성해 다가오는 뱀을 막는 디펜스! 빙결과 폭발 스킬로 역전",
-      "link": "",
+      "link": "https://play.google.com/store/apps/details?id=com.innoverse.magicballdefense",
       "platform": "구글 플레이",
       "icon": "img/magicballdefense.png",
       "official": true,
-      "stage": "soon",
+      "stage": "closed",
       "added": "2026-12-10"
     },
     {
