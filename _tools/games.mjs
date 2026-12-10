@@ -11,12 +11,14 @@
 //        --note "메모"         검토 기록에 남길 메모 (예: 설문 3번째 신청)
 //        --force               규정 경고가 있어도 추가
 //   node _tools/games.mjs edit <id> --summary "..." [--title --developer --genre --link --icon --stage --official true|false]
-//        --stage released|prereg|beta|soon   게임 상태 (출시 · 사전 등록 · 베타 테스트 · 출시 예정). add 에서도 쓸 수 있고, 안 쓰면 자동으로 추정
+//        --stage released|prereg|beta|soon|closed   게임 상태 (출시 · 사전 등록 · 베타 테스트 · 출시 예정 · 비공개 테스트). add 에서도 쓸 수 있고, 안 쓰면 자동으로 추정
 //        soon(출시 예정)은 링크 없이 보이고, 누르면 '곧 출시 예정' 안내가 뜸. 출시하면 edit <id> --link <스토어 링크> --stage released
+//        closed(비공개 테스트 진행 중, 이노버스 게임)는 누르면 테스트 신청 창이 뜨고, 구글 이메일을 테스트 신청 설문으로 보냄
 //   node _tools/games.mjs remove <id> --reason "이유"   게임 삭제 (아이콘도 지움, 검토 기록에 남김)
 //   node _tools/games.mjs check                        모든 링크 검사 (스토어에서 내려갔는지, 규정 경고)
 //   node _tools/games.mjs set-form submit|report <설문 링크>   홍보 신청 · 신고 설문 링크 정하기
 //   node _tools/games.mjs set-form report-entry <entry 번호>  신고 설문에 게임 이름을 미리 채울 칸 번호
+//   node _tools/games.mjs set-form tester <설문 링크> <게임 entry> <이메일 entry>  비공개 테스트 신청 설문 (create-forms.gs 의 createTesterForm 결과)
 //   node _tools/games.mjs build                        games.json 으로 index.html 게임 목록 다시 만들기
 
 import { readFile, writeFile, mkdir, unlink, copyFile, appendFile } from "node:fs/promises";
@@ -122,6 +124,7 @@ const STAGES = {
   prereg: { label: "사전 등록", button: () => "사전 등록하기" },
   beta: { label: "베타 테스트", button: () => "베타 참여하기" },
   soon: { label: "출시 예정", button: () => "곧 출시 예정" }, // 아직 스토어에 없는 이노버스 게임
+  closed: { label: "비공개 테스트 진행 중", button: () => "테스트 신청하기" }, // 이노버스 게임 비공개 테스트. 누르면 신청 창
 };
 
 // 운영 규정(2026-12-06): 개인 · 인디 · 소규모 개발사만. 아래 이름이 개발사에 들어 있으면 경고 (최종 판단은 사람 눈으로)
@@ -307,11 +310,12 @@ function card(g, forms) {
   const sub = [g.developer, g.genre].filter(Boolean).map(esc).join(" · ");
   const rel = g.official ? "noopener" : "noopener nofollow ugc";
   const soon = g.stage === "soon";
-  const report = soon ? "" : reportUrl(forms, g);
+  const closed = g.stage === "closed"; // 누르면 테스트 신청 창 (링크는 신청 뒤에 보여 줌)
+  const report = soon || closed ? "" : reportUrl(forms, g);
   const stage = STAGES[g.stage] || STAGES.released;
   const stageKey = STAGES[g.stage] ? g.stage : "released";
   return `      <li class="game${g.official ? " official" : ""}" data-genre="${esc(g.genre)}" data-stage="${stageKey}" data-search="${esc(`${g.title} ${g.developer} ${g.genre} ${stage.label} ${g.summary}`.toLowerCase())}">
-        ${soon ? `<button type="button" class="main">` : `<a class="main" href="${esc(g.link)}" target="_blank" rel="${rel}">`}
+        ${soon ? `<button type="button" class="main">` : closed ? `<button type="button" class="main" data-game="${esc(g.title)}" data-link="${esc(g.link)}">` : `<a class="main" href="${esc(g.link)}" target="_blank" rel="${rel}">`}
           <img src="${esc(g.icon)}" alt="" data-name="${esc(g.title)}" width="72" height="72" loading="lazy">
           <span class="txt">
             <strong>${stage.label ? `<em class="stage ${stageKey}">${stage.label}</em> ` : ""}${esc(g.title)}</strong>
@@ -319,9 +323,33 @@ function card(g, forms) {
             ${g.summary ? `<span class="sum">${esc(g.summary)}</span>` : ""}
             <span class="store">${esc(stage.button(g.platform))}</span>
           </span>
-        ${soon ? "</button>" : "</a>"}${report ? `
+        ${soon || closed ? "</button>" : "</a>"}${report ? `
         <a class="report" href="${esc(report)}" target="_blank" rel="noopener" title="규정에 맞지 않는 게임 신고" aria-label="${esc(g.title)} 신고">신고</a>` : ""}
       </li>`;
+}
+
+// 비공개 테스트 신청 창. 입력한 구글 이메일 · 게임 이름은 테스트 신청 설문(응답 시트)으로 보낸다
+function testerDialog(forms) {
+  const t = forms.tester || {};
+  const ready = t.action && t.gameEntry && t.emailEntry;
+  return `
+    <dialog class="tester" aria-labelledby="tester-title"${ready ? ` data-action="${esc(t.action)}" data-game-entry="${esc(t.gameEntry)}" data-email-entry="${esc(t.emailEntry)}"` : ""}>
+      <form method="dialog" class="ask">
+        <h2 id="tester-title"><span class="g"></span> 테스트 신청</h2>
+        <p>비공개 테스트 중인 게임입니다. 게임을 받을 <b>구글 계정 이메일</b>(플레이 스토어에 로그인한 계정)을 적어 주세요. 테스터로 등록되면 받을 수 있어요.</p>
+        <input type="email" name="email" required maxlength="100" autocomplete="email" placeholder="example@gmail.com" aria-label="구글 계정 이메일">
+        <label class="agree"><input type="checkbox" name="agree" required> 테스터 등록을 위해 이메일을 모으는 것에 동의합니다</label>
+        <p class="fine">모으는 것: 구글 계정 이메일 · 신청한 게임 / 쓰는 곳: 구글 플레이 비공개 테스터 등록 / 보관: 테스트가 끝나면 지웁니다. 동의하지 않으면 신청할 수 없습니다.</p>
+        <p class="err" role="alert" hidden></p>
+        <div class="row"><button type="submit" class="btn" value="send">신청하기</button><button type="button" class="btn ghost" data-close>닫기</button></div>
+      </form>
+      <div class="done" hidden>
+        <h2>신청했어요!</h2>
+        <p>테스터 등록에는 시간이 조금 걸립니다. 등록되면 아래 버튼에서 받을 수 있어요.</p>
+        <div class="row"><a class="btn" target="_blank" rel="noopener">구글 플레이에서 보기</a><button type="button" class="btn ghost" data-close>닫기</button></div>
+      </div>
+    </dialog>
+`;
 }
 
 async function build() {
@@ -330,7 +358,7 @@ async function build() {
   const official = data.games.filter((g) => g.official);
   const others = data.games.filter((g) => !g.official);
   const genres = [...new Set(data.games.map((g) => g.genre).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ko"));
-  const stages = ["soon", "prereg", "beta"].filter((s) => data.games.some((g) => g.stage === s));
+  const stages = ["closed", "soon", "prereg", "beta"].filter((s) => data.games.some((g) => g.stage === s));
   const chip = (filter, label) => `
         <button type="button" class="chip" aria-pressed="false" data-filter="${esc(filter)}">${esc(label)}</button>`;
 
@@ -361,7 +389,7 @@ ${others.map((g) => card(g, forms)).join("\n")}
     </section>
 
     <p class="none" hidden>찾는 게임이 없습니다.</p>
-
+${data.games.some((g) => g.stage === "closed") ? testerDialog(forms) : ""}
     <section class="promo">
       <h2>내 게임도 알리고 싶다면</h2>
       <p>게임은 만들었지만 광고할 비용이 없어 알리기 어려운 개발자를 위해 만든 자리입니다. 이노버스게임즈도 같은 고민에서 시작했어요.</p>
@@ -430,7 +458,7 @@ async function main() {
       const title = (opt.title || info.title || "").trim();
       if (!title) die("게임 이름을 알 수 없습니다. --title 로 써 주세요.");
       const id = makeId(link.url, title, data.games);
-      if (opt.stage && !STAGES[opt.stage]) die("--stage 는 released(출시) · prereg(사전 등록) · beta(베타 테스트) 중 하나입니다.");
+      if (opt.stage && !STAGES[opt.stage]) die("--stage 는 released(출시) · prereg(사전 등록) · beta(베타 테스트) · soon(출시 예정) · closed(비공개 테스트) 중 하나입니다.");
       const stage = opt.stage || (info.testing ? "beta" : info.prereg ? "prereg" : "released");
       if (!opt.icon && !info.image) die("스토어에서 아이콘을 찾지 못했습니다. --icon 으로 파일을 주세요.");
       const icon = await saveIcon(id, { file: opt.icon, url: info.image });
@@ -466,7 +494,7 @@ async function main() {
       }
       if (typeof opt.official === "string") { g.official = opt.official === "true"; changes.push("official"); }
       if (typeof opt.stage === "string") {
-        if (!STAGES[opt.stage]) die("--stage 는 released(출시) · prereg(사전 등록) · beta(베타 테스트) 중 하나입니다.");
+        if (!STAGES[opt.stage]) die("--stage 는 released(출시) · prereg(사전 등록) · beta(베타 테스트) · soon(출시 예정) · closed(비공개 테스트) 중 하나입니다.");
         g.stage = opt.stage; changes.push("stage");
       }
       if (typeof opt.link === "string") {
@@ -505,6 +533,7 @@ async function main() {
       let bad = 0;
       for (const g of data.games) {
         if (g.stage === "soon") { console.log(`- ${g.title} (${g.id}) — 출시 예정 (검사할 링크 없음)`); continue; }
+        if (g.stage === "closed") { console.log(`- ${g.title} (${g.id}) — 비공개 테스트 (테스터만 열리는 링크라 검사하지 않음)`); continue; }
         const info = await storeInfo(g.link);
         const ws = [...info.warnings];
         if (!g.official && g.platform !== "구글 플레이") ws.push("구글 플레이 게임이 아닙니다 (운영 규정: 구글 플레이 게임만).");
@@ -532,7 +561,16 @@ async function main() {
       } else if (which === "report-entry") {
         if (value && !/^\d+$/.test(value)) die("entry 번호는 숫자만 씁니다.");
         data.forms.reportEntry = value || "";
-      } else die("set-form submit|report|report-entry <값>");
+      } else if (which === "tester") {
+        const [, url, gameEntry, emailEntry] = pos;
+        if (!url) { delete data.forms.tester; }
+        else {
+          const m = /^https:\/\/docs\.google\.com\/forms\/d\/e\/([\w-]+)\//.exec(url);
+          if (!m) die("테스트 신청 설문의 공개 링크(https://docs.google.com/forms/d/e/.../viewform)를 넣어 주세요.");
+          if (!/^\d+$/.test(gameEntry || "") || !/^\d+$/.test(emailEntry || "")) die("set-form tester <설문 링크> <게임 entry 번호> <이메일 entry 번호>");
+          data.forms.tester = { action: `https://docs.google.com/forms/d/e/${m[1]}/formResponse`, gameEntry, emailEntry };
+        }
+      } else die("set-form submit|report|report-entry|tester <값>");
       await save(data);
       console.log(`설문 설정을 바꿨습니다: ${which} = ${value || "(비움)"}`);
       await build();

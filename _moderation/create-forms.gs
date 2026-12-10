@@ -197,3 +197,61 @@ function tidySheets_(ssId, submitForm, reportForm) {
     if (!sh.getFormUrl() && ss.getSheets().length > 1 && sh.getLastRow() === 0) ss.deleteSheet(sh);
   });
 }
+
+/**
+ * 비공개 테스트 신청 설문 만들기 (2026-12-10 추가)
+ * 홈페이지에서 비공개 테스트 게임을 누르고 구글 이메일을 적으면 이 설문으로 들어간다.
+ * 쓰는 법: 위와 같이 붙여 넣은 뒤, 위쪽 함수 선택을 createTesterForm 으로 바꾸고 [실행] → 실행 로그의 결과를 Claude 에게 알려 주기.
+ * 한 번만 실행한다 (두 번 실행하면 두 벌 생김).
+ */
+function createTesterForm() {
+  var ss = SpreadsheetApp.create('InnoVerse Games 비공개 테스트 신청 응답');
+
+  var form = FormApp.create('InnoVerse Games 비공개 테스트 신청');
+  form.setDescription(
+    '이노버스게임즈 비공개 테스트에 참여할 구글 계정 이메일을 받습니다. 보통은 홈페이지(https://geruvim-eno.github.io/)에서 게임을 눌러 신청합니다.\n' +
+    '모으는 것: 구글 계정 이메일 · 신청한 게임 / 쓰는 곳: 구글 플레이 비공개 테스터 등록 / 보관: 테스트가 끝나면 지웁니다.'
+  );
+  form.setConfirmationMessage('신청했어요! 테스터로 등록되면 구글 플레이에서 받을 수 있습니다.');
+  baseSettings_(form);
+
+  var gameItem = form.addTextItem().setTitle('신청한 게임').setRequired(true);
+  var emailItem = form.addTextItem()
+    .setTitle('구글 계정 이메일')
+    .setHelpText('플레이 스토어에 로그인한 구글 계정')
+    .setRequired(true)
+    .setValidation(FormApp.createTextValidation()
+      .requireTextIsEmail()
+      .setHelpText('이메일 주소 형식으로 적어 주세요.')
+      .build());
+
+  form.setDestination(FormApp.DestinationType.SPREADSHEET, ss.getId());
+  SpreadsheetApp.flush();
+  Utilities.sleep(3000);
+  ss.getSheets().forEach(function (sh) {
+    if (sh.getFormUrl()) {
+      try { sh.setName('테스트 신청'); } catch (e) { }
+      var last = Math.max(sh.getLastColumn(), 1);
+      sh.getRange(1, last + 1).setValue('처리').setFontWeight('bold').setBackground('#f0b44c');
+      sh.setFrozenRows(1);
+    }
+  });
+  ss.getSheets().forEach(function (sh) {
+    if (!sh.getFormUrl() && ss.getSheets().length > 1 && sh.getLastRow() === 0) ss.deleteSheet(sh);
+  });
+
+  // 홈페이지가 응답을 보낼 칸 번호 (entry.숫자)
+  var url = form.createResponse()
+    .withItemResponse(gameItem.createResponse('GAMETEST'))
+    .withItemResponse(emailItem.createResponse('mailtest@example.com'))
+    .toPrefilledUrl();
+  var g = /entry\.(\d+)=GAMETEST/.exec(url), m = /entry\.(\d+)=mailtest/.exec(url);
+
+  Logger.log('===== 결과 (여기부터 복사) =====');
+  Logger.log('tester=' + form.getPublishedUrl());
+  Logger.log('gameEntry=' + (g ? g[1] : '(찾지 못함)'));
+  Logger.log('emailEntry=' + (m ? m[1] : '(찾지 못함)'));
+  Logger.log('sheet=' + ss.getUrl());
+  Logger.log('testerEdit=' + form.getEditUrl());
+  Logger.log('===== 결과 끝 =====');
+}

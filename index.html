@@ -59,6 +59,23 @@
   .game .stage.beta { background: #2f9e8f; }
   .game .stage.soon { background: #d9577b; }
   .game[data-stage="soon"] .store { background: transparent; color: var(--accent-hi); box-shadow: inset 0 0 0 1px var(--accent); }
+  .game .stage.closed { background: #2f7fd9; }
+
+  /* 비공개 테스트 신청 창 */
+  .tester { width: min(440px, calc(100% - 32px)); box-sizing: border-box; padding: 22px; border: 1px solid var(--line); border-radius: 20px;
+            background: #16224a; color: var(--text); box-shadow: 0 12px 48px rgba(0, 0, 0, .6); }
+  .tester::backdrop { background: rgba(5, 10, 25, .7); }
+  .tester h2 { margin: 0 0 10px; font-size: 20px; }
+  .tester p { margin: 0 0 12px; color: #e4ddd2; }
+  .tester input[type="email"] { width: 100%; box-sizing: border-box; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line);
+                                background: var(--card); color: var(--text); font: inherit; font-size: 16px; margin-bottom: 10px; }
+  .tester input[type="email"]:focus { outline: 2px solid var(--accent); border-color: transparent; }
+  .tester .agree { display: flex; gap: 8px; align-items: flex-start; font-size: 15px; margin-bottom: 6px; cursor: pointer; }
+  .tester .agree input { width: 18px; height: 18px; margin: 3px 0 0; flex: none; accent-color: var(--accent); }
+  .tester .fine { font-size: 13px; color: var(--muted); }
+  .tester .err { color: #ff9a9a; font-size: 14px; }
+  .tester button.btn { border: 0; font: inherit; font-weight: 700; cursor: pointer; }
+  .tester button.btn:disabled { opacity: .6; cursor: default; }
 
   /* 출시 예정 게임을 눌렀을 때 잠깐 뜨는 안내 */
   .toast { position: fixed; left: 50%; bottom: 32px; transform: translateX(-50%); z-index: 10; padding: 12px 22px; border-radius: 999px;
@@ -106,6 +123,7 @@
       <input class="search" type="search" placeholder="게임 이름 · 장르 찾기" aria-label="게임 찾기">
       <div class="chips" role="group" aria-label="게임 고르기">
         <button type="button" class="chip" aria-pressed="true" data-filter="">전체</button>
+        <button type="button" class="chip" aria-pressed="false" data-filter="stage:closed">비공개 테스트 진행 중</button>
         <button type="button" class="chip" aria-pressed="false" data-filter="stage:soon">출시 예정</button>
         <button type="button" class="chip" aria-pressed="false" data-filter="genre:보드">보드</button>
         <button type="button" class="chip" aria-pressed="false" data-filter="genre:전략">전략</button>
@@ -140,14 +158,14 @@
         </a>
         <a class="report" href="https://docs.google.com/forms/d/e/1FAIpQLSfsKgyp9c6mEYQJ9paGwvPUlsIIlC5tYnbR_SiUYS8_E6QubA/viewform?usp=pp_url&amp;entry.1790152372=%EB%83%A5%EB%83%A5%EB%B0%A9%EC%96%B4%EB%8C%80%3A%EC%A7%80%EA%B5%AC%EB%B0%A9%EC%96%B4%EA%B5%B0+%28nyangsquad%29" target="_blank" rel="noopener" title="규정에 맞지 않는 게임 신고" aria-label="냥냥방어대:지구방어군 신고">신고</a>
       </li>
-      <li class="game official" data-genre="퍼즐" data-stage="soon" data-search="팡팡볼 innoversegames 퍼즐 출시 예정 구슬을 터뜨려 뱀을 공격하는 3분 퍼즐! 체인을 이어 보스를 쓰러뜨리세요">
-        <button type="button" class="main">
+      <li class="game official" data-genre="퍼즐" data-stage="closed" data-search="팡팡볼 innoversegames 퍼즐 비공개 테스트 진행 중 구슬을 터뜨려 뱀을 공격하는 3분 퍼즐! 체인을 이어 보스를 쓰러뜨리세요">
+        <button type="button" class="main" data-game="팡팡볼" data-link="https://play.google.com/store/apps/details?id=com.innoverse.pangpangball">
           <img src="img/pangpangball.png" alt="" data-name="팡팡볼" width="72" height="72" loading="lazy">
           <span class="txt">
-            <strong><em class="stage soon">출시 예정</em> 팡팡볼</strong>
+            <strong><em class="stage closed">비공개 테스트 진행 중</em> 팡팡볼</strong>
             <small>InnoverseGames · 퍼즐</small>
             <span class="sum">구슬을 터뜨려 뱀을 공격하는 3분 퍼즐! 체인을 이어 보스를 쓰러뜨리세요</span>
-            <span class="store">곧 출시 예정</span>
+            <span class="store">테스트 신청하기</span>
           </span>
         </button>
       </li>
@@ -162,14 +180,14 @@
           </span>
         </button>
       </li>
-      <li class="game official" data-genre="보드" data-stage="soon" data-search="냥냥의세계일주 innoversegames 보드 출시 예정 냥냥이들과 세계의 수도를 여행하며 땅을 사고 건물을 짓는 보드게임">
-        <button type="button" class="main">
+      <li class="game official" data-genre="보드" data-stage="closed" data-search="냥냥의세계일주 innoversegames 보드 비공개 테스트 진행 중 냥냥이들과 세계의 수도를 여행하며 땅을 사고 건물을 짓는 보드게임">
+        <button type="button" class="main" data-game="냥냥의세계일주" data-link="https://play.google.com/store/apps/details?id=com.innoversegames.nyangWorldTour">
           <img src="img/nyangworldtour.png" alt="" data-name="냥냥의세계일주" width="72" height="72" loading="lazy">
           <span class="txt">
-            <strong><em class="stage soon">출시 예정</em> 냥냥의세계일주</strong>
+            <strong><em class="stage closed">비공개 테스트 진행 중</em> 냥냥의세계일주</strong>
             <small>InnoverseGames · 보드</small>
             <span class="sum">냥냥이들과 세계의 수도를 여행하며 땅을 사고 건물을 짓는 보드게임</span>
-            <span class="store">곧 출시 예정</span>
+            <span class="store">테스트 신청하기</span>
           </span>
         </button>
       </li>
@@ -182,6 +200,23 @@
     </section>
 
     <p class="none" hidden>찾는 게임이 없습니다.</p>
+
+    <dialog class="tester" aria-labelledby="tester-title">
+      <form method="dialog" class="ask">
+        <h2 id="tester-title"><span class="g"></span> 테스트 신청</h2>
+        <p>비공개 테스트 중인 게임입니다. 게임을 받을 <b>구글 계정 이메일</b>(플레이 스토어에 로그인한 계정)을 적어 주세요. 테스터로 등록되면 받을 수 있어요.</p>
+        <input type="email" name="email" required maxlength="100" autocomplete="email" placeholder="example@gmail.com" aria-label="구글 계정 이메일">
+        <label class="agree"><input type="checkbox" name="agree" required> 테스터 등록을 위해 이메일을 모으는 것에 동의합니다</label>
+        <p class="fine">모으는 것: 구글 계정 이메일 · 신청한 게임 / 쓰는 곳: 구글 플레이 비공개 테스터 등록 / 보관: 테스트가 끝나면 지웁니다. 동의하지 않으면 신청할 수 없습니다.</p>
+        <p class="err" role="alert" hidden></p>
+        <div class="row"><button type="submit" class="btn" value="send">신청하기</button><button type="button" class="btn ghost" data-close>닫기</button></div>
+      </form>
+      <div class="done" hidden>
+        <h2>신청했어요!</h2>
+        <p>테스터 등록에는 시간이 조금 걸립니다. 등록되면 아래 버튼에서 받을 수 있어요.</p>
+        <div class="row"><a class="btn" target="_blank" rel="noopener">구글 플레이에서 보기</a><button type="button" class="btn ghost" data-close>닫기</button></div>
+      </div>
+    </dialog>
 
     <section class="promo">
       <h2>내 게임도 알리고 싶다면</h2>
@@ -208,6 +243,43 @@
         clearTimeout(timer);
         timer = setTimeout(function () { toast.classList.remove("show"); }, 2200);
       });
+    });
+  })();
+
+  // 비공개 테스트 게임: 누르면 신청 창 → 구글 이메일 · 게임 이름을 테스트 신청 설문(응답 시트)으로 보냄
+  (function () {
+    var dlg = document.querySelector("dialog.tester");
+    if (!dlg || !dlg.showModal) return;
+    var ask = dlg.querySelector(".ask"), done = dlg.querySelector(".done"), err = dlg.querySelector(".err");
+    var email = ask.elements.email, agree = ask.elements.agree, send = ask.querySelector('[type="submit"]');
+    var current = null;
+    [].forEach.call(document.querySelectorAll('.game[data-stage="closed"] .main'), function (b) {
+      b.addEventListener("click", function () {
+        current = { game: b.dataset.game, link: b.dataset.link };
+        dlg.querySelector(".g").textContent = current.game;
+        ask.reset(); ask.hidden = false; done.hidden = true; err.hidden = true; send.disabled = false;
+        dlg.showModal();
+        email.focus();
+      });
+    });
+    [].forEach.call(dlg.querySelectorAll("[data-close]"), function (c) { c.addEventListener("click", function () { dlg.close(); }); });
+    dlg.addEventListener("click", function (e) { if (e.target === dlg) dlg.close(); }); // 바깥을 누르면 닫기
+    function fail(msg) { err.textContent = msg; err.hidden = false; send.disabled = false; }
+    ask.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var v = email.value.trim();
+      if (!email.checkValidity() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return fail("이메일 주소를 다시 확인해 주세요.");
+      if (!agree.checked) return fail("동의해야 신청할 수 있어요.");
+      if (!dlg.dataset.action) return fail("신청 받기를 준비 중이에요. 잠시 뒤에 다시 시도해 주세요.");
+      send.disabled = true; err.hidden = true;
+      var body = new URLSearchParams();
+      body.append("entry." + dlg.dataset.gameEntry, current.game);
+      body.append("entry." + dlg.dataset.emailEntry, v);
+      // 구글 설문은 다른 사이트의 응답 내용을 읽지 못하게 막아서(no-cors), 보내기만 하고 결과는 알 수 없다
+      fetch(dlg.dataset.action, { method: "POST", mode: "no-cors", body: body }).then(function () {
+        ask.hidden = true; done.hidden = false;
+        done.querySelector("a.btn").href = current.link;
+      }, function () { fail("보내지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요."); });
     });
   })();
 
