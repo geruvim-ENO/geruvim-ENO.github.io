@@ -339,7 +339,7 @@ function testerDialog(forms) {
         <p>비공개 테스트 중인 게임입니다. 게임을 받을 <b>구글 계정 이메일</b>(플레이 스토어에 로그인한 계정)을 적어 주세요. 테스터로 등록되면 받을 수 있어요.</p>
         <input type="email" name="email" required maxlength="100" autocomplete="email" placeholder="example@gmail.com" aria-label="구글 계정 이메일">
         <label class="agree"><input type="checkbox" name="agree" required> 테스터 등록을 위해 이메일을 모으는 것에 동의합니다</label>
-        <p class="fine">모으는 것: 구글 계정 이메일 · 신청한 게임 / 쓰는 곳: 구글 플레이 비공개 테스터 등록 / 보관: 테스트가 끝나면 지웁니다. 동의하지 않으면 신청할 수 없습니다.</p>
+        <p class="fine">모으는 것: 구글 계정 이메일 · 신청한 게임 / 쓰는 곳: 구글 플레이 비공개 테스터 등록 / 보관: 테스트가 끝나면 지웁니다. 동의하지 않으면 신청할 수 없습니다. <a href="privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a></p>
         <p class="err" role="alert" hidden></p>
         <div class="row"><button type="submit" class="btn" value="send">신청하기</button><button type="button" class="btn ghost" data-close>닫기</button></div>
       </form>
