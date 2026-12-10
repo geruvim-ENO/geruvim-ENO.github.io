@@ -46,6 +46,7 @@
   .game { position: relative; border-radius: 18px; background: var(--card); transition: background .15s, transform .15s; }
   .game:hover, .game:focus-within { background: var(--card-hi); transform: translateY(-2px); }
   .game.official { box-shadow: inset 0 0 0 1px rgba(240, 180, 76, .45); }
+  .game button.main { width: 100%; border: 0; background: transparent; font: inherit; text-align: left; cursor: pointer; }
   .game .main { display: flex; gap: 14px; align-items: center; height: 100%; box-sizing: border-box; padding: 12px 16px 12px 12px;
                 color: #fff; text-decoration: none; border-radius: 18px; }
   .game .main:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
@@ -56,6 +57,14 @@
   .game .stage { display: inline-block; vertical-align: 2px; font-style: normal; font-size: 11px; font-weight: 700; padding: 1px 7px;
                  border-radius: 6px; color: #fff; background: #7c5cff; }
   .game .stage.beta { background: #2f9e8f; }
+  .game .stage.soon { background: #d9577b; }
+  .game[data-stage="soon"] .store { background: transparent; color: var(--accent-hi); box-shadow: inset 0 0 0 1px var(--accent); }
+
+  /* 출시 예정 게임을 눌렀을 때 잠깐 뜨는 안내 */
+  .toast { position: fixed; left: 50%; bottom: 32px; transform: translateX(-50%); z-index: 10; padding: 12px 22px; border-radius: 999px;
+           background: var(--accent); color: var(--ink); font-weight: 700; white-space: nowrap; box-shadow: 0 6px 24px rgba(0, 0, 0, .45);
+           opacity: 0; visibility: hidden; transition: opacity .2s, visibility .2s; }
+  .toast.show { opacity: 1; visibility: visible; }
   .game .sum { font-size: 14px; color: #e4ddd2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .game .store { align-self: flex-start; margin-top: 4px; font-size: 12px; font-weight: 700; color: var(--ink); background: var(--accent);
                  padding: 2px 10px; border-radius: 999px; }
@@ -97,7 +106,10 @@
       <input class="search" type="search" placeholder="게임 이름 · 장르 찾기" aria-label="게임 찾기">
       <div class="chips" role="group" aria-label="게임 고르기">
         <button type="button" class="chip" aria-pressed="true" data-filter="">전체</button>
+        <button type="button" class="chip" aria-pressed="false" data-filter="stage:soon">출시 예정</button>
+        <button type="button" class="chip" aria-pressed="false" data-filter="genre:보드">보드</button>
         <button type="button" class="chip" aria-pressed="false" data-filter="genre:전략">전략</button>
+        <button type="button" class="chip" aria-pressed="false" data-filter="genre:퍼즐">퍼즐</button>
       </div>
     </div>
 
@@ -106,7 +118,7 @@
       <ul class="games">
       <li class="game official" data-genre="전략" data-stage="released" data-search="냥냥디펜스 innoversegames 전략  고양이 소환·합성 전략 타워 디펜스! 25종 고양이와 냥트리 성장, 과금 유도 없는 로컬 디펜스 게임">
         <a class="main" href="https://play.google.com/store/apps/details?id=com.innoverse.nyangdefense" target="_blank" rel="noopener">
-          <img src="img/nyangdefense.png" alt="" width="72" height="72" loading="lazy">
+          <img src="img/nyangdefense.png" alt="" data-name="냥냥디펜스" width="72" height="72" loading="lazy">
           <span class="txt">
             <strong>냥냥디펜스</strong>
             <small>InnoverseGames · 전략</small>
@@ -118,7 +130,7 @@
       </li>
       <li class="game official" data-genre="전략" data-stage="released" data-search="냥냥방어대:지구방어군 innoversegames 전략  귀여운 고양이 영웅들의 타워 디펜스! 웨이브마다 카드를 골라 나만의 조합으로 급식기를 지켜요">
         <a class="main" href="https://play.google.com/store/apps/details?id=com.innoversegames.nyangSquad" target="_blank" rel="noopener">
-          <img src="img/nyangsquad.png" alt="" width="72" height="72" loading="lazy">
+          <img src="img/nyangsquad.png" alt="" data-name="냥냥방어대:지구방어군" width="72" height="72" loading="lazy">
           <span class="txt">
             <strong>냥냥방어대:지구방어군</strong>
             <small>InnoverseGames · 전략</small>
@@ -127,6 +139,39 @@
           </span>
         </a>
         <a class="report" href="https://docs.google.com/forms/d/e/1FAIpQLSfsKgyp9c6mEYQJ9paGwvPUlsIIlC5tYnbR_SiUYS8_E6QubA/viewform?usp=pp_url&amp;entry.1790152372=%EB%83%A5%EB%83%A5%EB%B0%A9%EC%96%B4%EB%8C%80%3A%EC%A7%80%EA%B5%AC%EB%B0%A9%EC%96%B4%EA%B5%B0+%28nyangsquad%29" target="_blank" rel="noopener" title="규정에 맞지 않는 게임 신고" aria-label="냥냥방어대:지구방어군 신고">신고</a>
+      </li>
+      <li class="game official" data-genre="퍼즐" data-stage="soon" data-search="팡팡볼 innoversegames 퍼즐 출시 예정 구슬을 터뜨려 뱀을 공격하는 3분 퍼즐! 체인을 이어 보스를 쓰러뜨리세요">
+        <button type="button" class="main">
+          <img src="img/pangpangball.png" alt="" data-name="팡팡볼" width="72" height="72" loading="lazy">
+          <span class="txt">
+            <strong><em class="stage soon">출시 예정</em> 팡팡볼</strong>
+            <small>InnoverseGames · 퍼즐</small>
+            <span class="sum">구슬을 터뜨려 뱀을 공격하는 3분 퍼즐! 체인을 이어 보스를 쓰러뜨리세요</span>
+            <span class="store">곧 출시 예정</span>
+          </span>
+        </button>
+      </li>
+      <li class="game official" data-genre="전략" data-stage="soon" data-search="매직볼디펜스 innoversegames 전략 출시 예정 구슬을 소환·합성해 다가오는 뱀을 막는 디펜스! 빙결과 폭발 스킬로 역전">
+        <button type="button" class="main">
+          <img src="img/magicballdefense.png" alt="" data-name="매직볼디펜스" width="72" height="72" loading="lazy">
+          <span class="txt">
+            <strong><em class="stage soon">출시 예정</em> 매직볼디펜스</strong>
+            <small>InnoverseGames · 전략</small>
+            <span class="sum">구슬을 소환·합성해 다가오는 뱀을 막는 디펜스! 빙결과 폭발 스킬로 역전</span>
+            <span class="store">곧 출시 예정</span>
+          </span>
+        </button>
+      </li>
+      <li class="game official" data-genre="보드" data-stage="soon" data-search="냥냥의세계일주 innoversegames 보드 출시 예정 냥냥이들과 세계의 수도를 여행하며 땅을 사고 건물을 짓는 보드게임">
+        <button type="button" class="main">
+          <img src="img/nyangworldtour.png" alt="" data-name="냥냥의세계일주" width="72" height="72" loading="lazy">
+          <span class="txt">
+            <strong><em class="stage soon">출시 예정</em> 냥냥의세계일주</strong>
+            <small>InnoverseGames · 보드</small>
+            <span class="sum">냥냥이들과 세계의 수도를 여행하며 땅을 사고 건물을 짓는 보드게임</span>
+            <span class="store">곧 출시 예정</span>
+          </span>
+        </button>
       </li>
       </ul>
     </section>
@@ -151,7 +196,21 @@
     <nav><a href="rules.html">운영 규정</a><a href="privacy.html">개인정보 처리방침</a><a href="terms.html">이용 약관</a></nav>
     <div>© InnoVerse Games</div>
   </footer>
+  <div class="toast" role="status" aria-live="polite"></div>
 <script>
+  // 출시 예정 게임: 누르면 안내만 보여 줌
+  (function () {
+    var toast = document.querySelector(".toast"), timer;
+    [].forEach.call(document.querySelectorAll('.game[data-stage="soon"] .main'), function (b) {
+      b.addEventListener("click", function () {
+        toast.textContent = b.querySelector("img").dataset.name + " · 곧 출시 예정이에요!";
+        toast.classList.add("show");
+        clearTimeout(timer);
+        timer = setTimeout(function () { toast.classList.remove("show"); }, 2200);
+      });
+    });
+  })();
+
   // 게임 찾기 · 장르 고르기 (스크립트가 꺼져 있어도 목록은 그대로 보임)
   (function () {
     var search = document.querySelector(".search");

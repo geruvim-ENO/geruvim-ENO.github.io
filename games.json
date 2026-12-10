@@ -28,6 +28,45 @@
       "icon": "img/nyangsquad.png",
       "official": true,
       "added": "2026-12-06"
+    },
+    {
+      "id": "pangpangball",
+      "title": "팡팡볼",
+      "developer": "InnoverseGames",
+      "genre": "퍼즐",
+      "summary": "구슬을 터뜨려 뱀을 공격하는 3분 퍼즐! 체인을 이어 보스를 쓰러뜨리세요",
+      "link": "",
+      "platform": "구글 플레이",
+      "icon": "img/pangpangball.png",
+      "official": true,
+      "stage": "soon",
+      "added": "2026-12-10"
+    },
+    {
+      "id": "magicballdefense",
+      "title": "매직볼디펜스",
+      "developer": "InnoverseGames",
+      "genre": "전략",
+      "summary": "구슬을 소환·합성해 다가오는 뱀을 막는 디펜스! 빙결과 폭발 스킬로 역전",
+      "link": "",
+      "platform": "구글 플레이",
+      "icon": "img/magicballdefense.png",
+      "official": true,
+      "stage": "soon",
+      "added": "2026-12-10"
+    },
+    {
+      "id": "nyangworldtour",
+      "title": "냥냥의세계일주",
+      "developer": "InnoverseGames",
+      "genre": "보드",
+      "summary": "냥냥이들과 세계의 수도를 여행하며 땅을 사고 건물을 짓는 보드게임",
+      "link": "",
+      "platform": "구글 플레이",
+      "icon": "img/nyangworldtour.png",
+      "official": true,
+      "stage": "soon",
+      "added": "2026-12-10"
     }
   ]
 }

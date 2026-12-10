@@ -11,7 +11,8 @@
 //        --note "메모"         검토 기록에 남길 메모 (예: 설문 3번째 신청)
 //        --force               규정 경고가 있어도 추가
 //   node _tools/games.mjs edit <id> --summary "..." [--title --developer --genre --link --icon --stage --official true|false]
-//        --stage released|prereg|beta   게임 상태 (출시 · 사전 등록 · 베타 테스트). add 에서도 쓸 수 있고, 안 쓰면 자동으로 추정
+//        --stage released|prereg|beta|soon   게임 상태 (출시 · 사전 등록 · 베타 테스트 · 출시 예정). add 에서도 쓸 수 있고, 안 쓰면 자동으로 추정
+//        soon(출시 예정)은 링크 없이 보이고, 누르면 '곧 출시 예정' 안내가 뜸. 출시하면 edit <id> --link <스토어 링크> --stage released
 //   node _tools/games.mjs remove <id> --reason "이유"   게임 삭제 (아이콘도 지움, 검토 기록에 남김)
 //   node _tools/games.mjs check                        모든 링크 검사 (스토어에서 내려갔는지, 규정 경고)
 //   node _tools/games.mjs set-form submit|report <설문 링크>   홍보 신청 · 신고 설문 링크 정하기
@@ -120,6 +121,7 @@ const STAGES = {
   released: { label: "", button: (p) => `${p}에서 받기` },
   prereg: { label: "사전 등록", button: () => "사전 등록하기" },
   beta: { label: "베타 테스트", button: () => "베타 참여하기" },
+  soon: { label: "출시 예정", button: () => "곧 출시 예정" }, // 아직 스토어에 없는 이노버스 게임
 };
 
 // 운영 규정(2026-12-06): 개인 · 인디 · 소규모 개발사만. 아래 이름이 개발사에 들어 있으면 경고 (최종 판단은 사람 눈으로)
@@ -304,19 +306,20 @@ function reportUrl(forms, game) {
 function card(g, forms) {
   const sub = [g.developer, g.genre].filter(Boolean).map(esc).join(" · ");
   const rel = g.official ? "noopener" : "noopener nofollow ugc";
-  const report = reportUrl(forms, g);
+  const soon = g.stage === "soon";
+  const report = soon ? "" : reportUrl(forms, g);
   const stage = STAGES[g.stage] || STAGES.released;
   const stageKey = STAGES[g.stage] ? g.stage : "released";
   return `      <li class="game${g.official ? " official" : ""}" data-genre="${esc(g.genre)}" data-stage="${stageKey}" data-search="${esc(`${g.title} ${g.developer} ${g.genre} ${stage.label} ${g.summary}`.toLowerCase())}">
-        <a class="main" href="${esc(g.link)}" target="_blank" rel="${rel}">
-          <img src="${esc(g.icon)}" alt="" width="72" height="72" loading="lazy">
+        ${soon ? `<button type="button" class="main">` : `<a class="main" href="${esc(g.link)}" target="_blank" rel="${rel}">`}
+          <img src="${esc(g.icon)}" alt="" data-name="${esc(g.title)}" width="72" height="72" loading="lazy">
           <span class="txt">
             <strong>${stage.label ? `<em class="stage ${stageKey}">${stage.label}</em> ` : ""}${esc(g.title)}</strong>
             ${sub ? `<small>${sub}</small>` : ""}
             ${g.summary ? `<span class="sum">${esc(g.summary)}</span>` : ""}
             <span class="store">${esc(stage.button(g.platform))}</span>
           </span>
-        </a>${report ? `
+        ${soon ? "</button>" : "</a>"}${report ? `
         <a class="report" href="${esc(report)}" target="_blank" rel="noopener" title="규정에 맞지 않는 게임 신고" aria-label="${esc(g.title)} 신고">신고</a>` : ""}
       </li>`;
 }
@@ -327,7 +330,7 @@ async function build() {
   const official = data.games.filter((g) => g.official);
   const others = data.games.filter((g) => !g.official);
   const genres = [...new Set(data.games.map((g) => g.genre).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ko"));
-  const stages = ["prereg", "beta"].filter((s) => data.games.some((g) => g.stage === s));
+  const stages = ["soon", "prereg", "beta"].filter((s) => data.games.some((g) => g.stage === s));
   const chip = (filter, label) => `
         <button type="button" class="chip" aria-pressed="false" data-filter="${esc(filter)}">${esc(label)}</button>`;
 
@@ -501,6 +504,7 @@ async function main() {
       const data = await load();
       let bad = 0;
       for (const g of data.games) {
+        if (g.stage === "soon") { console.log(`- ${g.title} (${g.id}) — 출시 예정 (검사할 링크 없음)`); continue; }
         const info = await storeInfo(g.link);
         const ws = [...info.warnings];
         if (!g.official && g.platform !== "구글 플레이") ws.push("구글 플레이 게임이 아닙니다 (운영 규정: 구글 플레이 게임만).");
