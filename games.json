@@ -2,7 +2,12 @@
   "forms": {
     "submit": "https://forms.gle/cReuwYHGZMMBMJp57",
     "report": "https://docs.google.com/forms/d/e/1FAIpQLSfsKgyp9c6mEYQJ9paGwvPUlsIIlC5tYnbR_SiUYS8_E6QubA/viewform",
-    "reportEntry": "1790152372"
+    "reportEntry": "1790152372",
+    "tester": {
+      "action": "https://docs.google.com/forms/d/e/1FAIpQLSd8VwiQoAuc_VoQF29PPeurr_2xvnArLUZ--YYaHf4-84lCgQ/formResponse",
+      "gameEntry": "793722145",
+      "emailEntry": "2083769840"
+    }
   },
   "games": [
     {
