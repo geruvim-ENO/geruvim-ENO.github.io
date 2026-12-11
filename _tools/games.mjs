@@ -13,7 +13,7 @@
 //   node _tools/games.mjs edit <id> --summary "..." [--title --developer --genre --link --icon --stage --official true|false]
 //        --stage released|prereg|beta|soon|closed   게임 상태 (출시 · 사전 등록 · 베타 테스트 · 출시 예정 · 비공개 테스트). add 에서도 쓸 수 있고, 안 쓰면 자동으로 추정
 //        soon(출시 예정)은 링크 없이 보이고, 누르면 '곧 출시 예정' 안내가 뜸. 출시하면 edit <id> --link <스토어 링크> --stage released
-//        closed(비공개 테스트 진행 중, 이노버스 게임)는 누르면 테스트 신청 창이 뜨고, 구글 이메일을 테스트 신청 설문으로 보냄
+//        closed(비공개 테스트 진행 중, 이노버스 게임)는 카드를 누르면 구글 플레이로 가고, 아래 '테스트 신청하기' 버튼을 누르면 테스트 신청 창이 뜨고, 구글 이메일을 테스트 신청 설문으로 보냄
 //   node _tools/games.mjs remove <id> --reason "이유"   게임 삭제 (아이콘도 지움, 검토 기록에 남김)
 //   node _tools/games.mjs check                        모든 링크 검사 (스토어에서 내려갔는지, 규정 경고)
 //   node _tools/games.mjs set-form submit|report <설문 링크>   홍보 신청 · 신고 설문 링크 정하기
@@ -124,7 +124,7 @@ const STAGES = {
   prereg: { label: "사전 등록", button: () => "사전 등록하기" },
   beta: { label: "베타 테스트", button: () => "베타 참여하기" },
   soon: { label: "출시 예정", button: () => "곧 출시 예정" }, // 아직 스토어에 없는 이노버스 게임
-  closed: { label: "비공개 테스트 진행 중", button: () => "테스트 신청하기" }, // 이노버스 게임 비공개 테스트. 누르면 신청 창
+  closed: { label: "비공개 테스트 진행 중", button: () => "테스트 신청하기" }, // 이노버스 게임 비공개 테스트. 카드는 구글 플레이, 이 버튼은 신청 창
 };
 
 // 운영 규정(2026-12-06): 개인 · 인디 · 소규모 개발사만. 아래 이름이 개발사에 들어 있으면 경고 (최종 판단은 사람 눈으로)
@@ -310,20 +310,21 @@ function card(g, forms) {
   const sub = [g.developer, g.genre].filter(Boolean).map(esc).join(" · ");
   const rel = g.official ? "noopener" : "noopener nofollow ugc";
   const soon = g.stage === "soon";
-  const closed = g.stage === "closed"; // 누르면 테스트 신청 창 (링크는 신청 뒤에 보여 줌)
+  const closed = g.stage === "closed"; // 카드는 구글 플레이로, 아래 '테스트 신청하기' 버튼만 신청 창
   const report = soon || closed ? "" : reportUrl(forms, g);
   const stage = STAGES[g.stage] || STAGES.released;
   const stageKey = STAGES[g.stage] ? g.stage : "released";
   return `      <li class="game${g.official ? " official" : ""}" data-genre="${esc(g.genre)}" data-stage="${stageKey}" data-search="${esc(`${g.title} ${g.developer} ${g.genre} ${stage.label} ${g.summary}`.toLowerCase())}">
-        ${soon ? `<button type="button" class="main">` : closed ? `<button type="button" class="main" data-game="${esc(g.title)}" data-link="${esc(g.link)}">` : `<a class="main" href="${esc(g.link)}" target="_blank" rel="${rel}">`}
+        ${soon ? `<button type="button" class="main">` : `<a class="main" href="${esc(g.link)}" target="_blank" rel="${rel}">`}
           <img src="${esc(g.icon)}" alt="" data-name="${esc(g.title)}" width="72" height="72" loading="lazy">
           <span class="txt">
             <strong>${stage.label ? `<em class="stage ${stageKey}">${stage.label}</em> ` : ""}${esc(g.title)}</strong>
             ${sub ? `<small>${sub}</small>` : ""}
             ${g.summary ? `<span class="sum">${esc(g.summary)}</span>` : ""}
-            <span class="store">${esc(stage.button(g.platform))}</span>
+            ${closed ? "" : `<span class="store">${esc(stage.button(g.platform))}</span>`}
           </span>
-        ${soon || closed ? "</button>" : "</a>"}${report ? `
+        ${soon ? "</button>" : "</a>"}${closed ? `
+        <button type="button" class="apply" data-game="${esc(g.title)}" data-link="${esc(g.link)}">${esc(stage.button(g.platform))}</button>` : ""}${report ? `
         <a class="report" href="${esc(report)}" target="_blank" rel="noopener" title="규정에 맞지 않는 게임 신고" aria-label="${esc(g.title)} 신고">신고</a>` : ""}
       </li>`;
 }
