@@ -1,0 +1,10 @@
+{
+  "games": [
+    {"id": "com.innoversegames.nyangSquad", "name": "냥냥방어대", "latestVersionName": "1.0.17", "latestVersionCode": 17, "minVersionCode": 17},
+    {"id": "com.innoverse.nyangdefense", "name": "냥냥디펜스:새로운세계", "latestVersionName": "1.0.19", "latestVersionCode": 19, "minVersionCode": 19},
+    {"id": "com.innoverse.magicballdefense", "name": "매직볼디펜스", "latestVersionName": "1.0.3", "latestVersionCode": 3, "minVersionCode": 3},
+    {"id": "com.innoverse.pangpangball", "name": "팡팡볼", "latestVersionName": "1.0.4", "latestVersionCode": 4, "minVersionCode": 4},
+    {"id": "com.innoversegames.nyangWorldTour", "name": "냥냥의세계일주", "latestVersionName": "1.0.2", "latestVersionCode": 2, "minVersionCode": 2},
+    {"id": "com.innoversegames.nyangAdventure", "name": "냥이의 모험", "latestVersionName": "1.0.1", "latestVersionCode": 1, "minVersionCode": 1}
+  ]
+}
