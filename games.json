@@ -72,6 +72,19 @@
       "official": true,
       "stage": "closed",
       "added": "2026-12-10"
+    },
+    {
+      "id": "clashofcats",
+      "title": "클래시오브캣츠",
+      "developer": "InnoverseGames",
+      "genre": "전략",
+      "summary": "고양이 마을을 꾸미고 성벽과 캣타워로 지켜요! 히로냥을 키워 다른 마을을 침략하는 전략 게임",
+      "link": "https://play.google.com/store/apps/details?id=com.innoversegames.clashofcats",
+      "platform": "구글 플레이",
+      "icon": "img/clashofcats.png",
+      "official": true,
+      "stage": "closed",
+      "added": "2026-12-31"
     }
   ]
 }
