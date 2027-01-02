@@ -6,6 +6,6 @@
     {"id": "com.innoverse.pangpangball", "name": "팡팡볼", "latestVersionName": "1.0.6", "latestVersionCode": 6, "minVersionCode": 6},
     {"id": "com.innoversegames.nyangWorldTour", "name": "냥냥의세계일주", "latestVersionName": "1.0.2", "latestVersionCode": 2, "minVersionCode": 2},
     {"id": "com.innoversegames.nyangAdventure", "name": "냥이의 모험", "latestVersionName": "1.0.1", "latestVersionCode": 1, "minVersionCode": 1},
-    {"id": "com.innoversegames.clashofcats", "name": "클래시오브캣츠", "latestVersionName": "1.0.7", "latestVersionCode": 7, "minVersionCode": 7}
+    {"id": "com.innoversegames.clashofcats", "name": "클래시오브캣츠", "latestVersionName": "1.0.9", "latestVersionCode": 9, "minVersionCode": 9}
   ]
 }
